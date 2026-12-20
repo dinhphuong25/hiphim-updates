@@ -121,7 +121,7 @@ function HeaderComponent({}: HeaderProps) {
         {/* ======================================================== */}
         {/* MOBILE HEADER: Single unified floating pill bar          */}
         {/* ======================================================== */}
-        <div className="xmas-snowcap xmas-snowcap-wide lg:hidden w-full flex items-center justify-between min-w-0 pointer-events-auto h-[52px] px-2.5 sm:px-3 rounded-full bg-[#121518] border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.85)]">
+        <div className="lg:hidden w-full flex items-center justify-between min-w-0 pointer-events-auto h-[52px] px-2.5 sm:px-3 rounded-full bg-[#121518] border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.85)]">
           {/* Mobile Left: Back Button or Menu Button */}
           <div className="flex items-center gap-2 pointer-events-auto shrink-0 min-w-0">
             {hasFilters ? (
