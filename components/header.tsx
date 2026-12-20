@@ -179,10 +179,10 @@ function HeaderComponent({}: HeaderProps) {
           </div>
 
           {/* Mobile Center: Brand Logo & Movie Name */}
-          <div className="flex items-center justify-center min-w-0 px-2 overflow-hidden text-center shrink-0">
+          <div className="flex items-center justify-center min-w-0 pl-0.5 pr-2 py-2 -my-2 overflow-hidden text-center shrink-0">
             <Link
               href="/"
-              className="flex items-center gap-1.5 select-none hover:opacity-85 active:scale-95 transition-all max-w-full truncate"
+              className="flex items-center gap-1.5 pt-2 -mt-2 pl-1.5 select-none hover:opacity-85 active:scale-95 transition-all max-w-full truncate"
               aria-label="Về trang chủ Hi Phim"
             >
               <BrandLogo size="md" showSlogan={false} />

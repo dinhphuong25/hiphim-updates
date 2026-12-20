@@ -65,7 +65,7 @@ export default function UserMenu() {
       <button
         type="button"
         onClick={() => openAuthModal("login")}
-        className="pointer-events-auto flex items-center justify-center gap-2 px-3.5 sm:px-4 h-9 sm:h-9.5 rounded-xl bg-brand-green/15 hover:bg-brand-green/25 border border-brand-green/40 hover:border-brand-green/70 text-brand-green hover:text-white shadow-[0_0_15px_rgba(32,214,107,0.15)] text-[12.5px] font-bold group transition-all duration-200 active:scale-95 shrink-0 cursor-pointer"
+        className="xmas-snowcap pointer-events-auto flex items-center justify-center gap-2 px-3.5 sm:px-4 h-9 sm:h-9.5 rounded-xl bg-brand-green/15 hover:bg-brand-green/25 border border-brand-green/40 hover:border-brand-green/70 text-brand-green hover:text-white shadow-[0_0_15px_rgba(32,214,107,0.15)] text-[12.5px] font-bold group transition-all duration-200 active:scale-95 shrink-0 cursor-pointer"
         aria-label="Đăng nhập tài khoản"
       >
         <User className="w-4 h-4 text-brand-green group-hover:scale-110 transition-transform shrink-0" strokeWidth={2} />

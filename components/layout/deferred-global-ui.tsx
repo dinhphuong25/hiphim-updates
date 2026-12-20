@@ -21,6 +21,7 @@ const NotificationBanner = dynamic(
 );
 const SecurityGuard = dynamic(() => import("@/components/ui/security-guard"), { ssr: false });
 const ScrollToTop = dynamic(() => import("@/components/ui/scroll-to-top"), { ssr: false });
+const ChristmasSnow = dynamic(() => import("@/components/ui/christmas-snow"), { ssr: false });
 const AnnouncementBanner = dynamic(
   () => import("@/components/announcement-banner"),
   { ssr: false }
@@ -91,6 +92,7 @@ export default function DeferredGlobalUI({ initialAnnouncement }: DeferredGlobal
           <NotificationBanner />
           <SpeculationRules />
           <ScrollToTop />
+          <ChristmasSnow />
           <DeferredToaster
             position="top-right"
             richColors
