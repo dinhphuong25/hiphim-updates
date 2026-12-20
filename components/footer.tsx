@@ -102,9 +102,9 @@ function FooterComponent({ customFooterText }: FooterProps = {}) {
 
         {/* Bottom Row: Copyright & Organization Info */}
         <div className="text-center space-y-1">
-          <p className={`${scriptFont.className} text-[19px] sm:text-[21px] leading-tight text-white/85 font-semibold`}>
+          <p className={`${scriptFont.className} text-[15px] sm:text-[16px] leading-tight text-white/85 font-semibold`}>
             Được thành lập bởi{" "}
-            <span className="font-bold text-[22px] sm:text-[24px] text-transparent bg-clip-text bg-gradient-to-r from-brand-green via-[#2cf580] to-emerald-300 drop-shadow-[0_0_10px_rgba(32,214,107,0.35)] pr-1">
+            <span className="font-bold text-[17px] sm:text-[18px] text-transparent bg-clip-text bg-gradient-to-r from-brand-green via-[#2cf580] to-emerald-300 drop-shadow-[0_0_10px_rgba(32,214,107,0.35)] pr-1">
               Hi One
             </span>
           </p>
