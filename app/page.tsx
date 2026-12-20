@@ -16,6 +16,7 @@ import {
 } from "@/lib/data";
 import ReactDOM from "react-dom";
 import { getMovieImageCandidates } from "@/lib/image-helper";
+import { orderHeroMovies } from "@/lib/pinned-movies";
 
 type HomeProps = {
   searchParams: Promise<{
@@ -148,15 +149,10 @@ export default async function Home({ searchParams }: HomeProps) {
     }));
 
     // Align hero #1 ordering with HomeClient and preload the exact optimized LCP backdrop
-    const heroCandidates = [...featuredMovies, ...initialMovies].filter(
-      (m) => m?.thumb_url || m?.poster_url
+    const heroCandidates = orderHeroMovies(
+      [...featuredMovies, ...initialMovies].filter((m) => m?.thumb_url || m?.poster_url)
     );
-    const spiderIdx = heroCandidates.findIndex(
-      (m: any) =>
-        m?.slug === "nguoi-nhen-khoi-dau-moi" ||
-        m?.name?.toLowerCase().includes("người nhện: khởi đầu mới")
-    );
-    const firstHero = spiderIdx >= 0 ? heroCandidates[spiderIdx] : heroCandidates[0];
+    const firstHero = heroCandidates[0];
     if (firstHero) {
       const candidates = getMovieImageCandidates(firstHero, "backdrop", { optimize: true });
       if (candidates && candidates[0]) {

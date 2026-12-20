@@ -13,8 +13,11 @@ import {
   ChevronRight,
   X,
   Film,
+  Pin,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isPinnedHero } from "@/lib/pinned-movies";
 import { toast } from "sonner";
 import { useIsFavorite, toggleFavoriteStandalone } from "@/hooks/useLocalStorage";
 import { useUserAuth } from "@/context/user-auth-context";
@@ -277,6 +280,7 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
     : "";
 
   const categories = Array.isArray(current.category) ? current.category : [];
+  const pinned = isPinnedHero(current.slug);
   const ageRating = getAgeRating(current);
   const episodeStatus = getEpisodeDisplay(current);
 
@@ -367,17 +371,35 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
 
           {/* Subtle top shade for top nav readability */}
           <div className="absolute top-0 left-0 right-0 h-24 bg-gradient-to-b from-[#050807]/80 via-transparent to-transparent pointer-events-none" />
+
+          {/* Pinned spotlight: warm cinematic glow behind the headline */}
+          {pinned && (
+            <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_60%_55%_at_18%_62%,rgba(32,214,107,0.16),transparent_70%),radial-gradient(ellipse_40%_40%_at_10%_30%,rgba(251,191,36,0.10),transparent_70%)]" />
+          )}
         </div>
 
         {/* 2. Main Content Container */}
         <div className="relative z-20 h-full w-full px-3.5 sm:px-6 lg:px-6 xl:px-8 flex flex-col justify-start lg:justify-center pt-20 sm:pt-24 lg:pt-24 pb-2 sm:pb-8 min-h-[438px] sm:min-h-[inherit]">
           <div className="w-full max-w-xl lg:max-w-2xl space-y-3.5 sm:space-y-4 relative z-30">
-            {/* Top Trending Ribbon Badge */}
+            {/* Top Ribbon Badge: special pinned badge or trending rank */}
             <div className="flex items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-green/12 border border-brand-green/30 text-brand-green text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(32,214,107,0.2)]">
-                <Flame className="w-3 h-3 fill-brand-green text-brand-green" />
-                <span>TOP #{String(currentIndex + 1).padStart(2, "0")} THỊNH HÀNH</span>
-              </div>
+              {pinned ? (
+                <div className="hp-pin-badge relative inline-flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full overflow-hidden bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-[#2a1600] text-[11px] font-extrabold uppercase tracking-wider shadow-[0_0_18px_rgba(251,191,36,0.45)]">
+                  <Pin className="w-3.5 h-3.5 fill-[#2a1600] -rotate-45" />
+                  <span>Phim Mới • Đã Ghim</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-green/12 border border-brand-green/30 text-brand-green text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(32,214,107,0.2)]">
+                  <Flame className="w-3 h-3 fill-brand-green text-brand-green" />
+                  <span>TOP #{String(currentIndex + 1).padStart(2, "0")} THỊNH HÀNH</span>
+                </div>
+              )}
+              {pinned && (
+                <div className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-white/85 text-[11px] font-bold uppercase tracking-wider">
+                  <Sparkles className="w-3 h-3 text-amber-300" />
+                  <span>Nổi bật tuần này</span>
+                </div>
+              )}
             </div>
 
             {/* Movie Title & Origin Name */}
@@ -387,11 +409,23 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
                 isTransitioning ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0"
               )}
             >
-              <h1 className="text-lg sm:text-xl md:text-2xl lg:text-[27px] font-bold text-white leading-snug tracking-tight uppercase drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)] line-clamp-2">
+              <h1
+                className={cn(
+                  "font-bold leading-snug tracking-tight uppercase line-clamp-2",
+                  pinned
+                    ? "text-2xl sm:text-3xl md:text-4xl lg:text-[44px] font-black leading-[1.08] text-transparent bg-clip-text bg-gradient-to-br from-white via-white to-emerald-200 drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]"
+                    : "text-lg sm:text-xl md:text-2xl lg:text-[27px] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)]"
+                )}
+              >
                 {current.name}
               </h1>
               {current.origin_name && current.origin_name !== current.name && (
-                <p className="text-xs sm:text-[12px] text-white/55 font-medium tracking-wide drop-shadow-md italic line-clamp-1">
+                <p
+                  className={cn(
+                    "font-medium tracking-wide drop-shadow-md italic line-clamp-1",
+                    pinned ? "text-sm sm:text-[15px] text-brand-green" : "text-xs sm:text-[12px] text-white/55"
+                  )}
+                >
                   {current.origin_name}
                 </p>
               )}
@@ -473,6 +507,17 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
                 isTransitioning ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0"
               )}
             >
+              {pinned ? (
+                <Link
+                  href={`/watch?slug=${current.slug}`}
+                  className="group h-12 sm:h-13 pl-5 pr-6 rounded-full bg-gradient-to-tr from-[#20D66B] via-[#2AE376] to-[#10B981] hover:brightness-110 text-black flex items-center gap-2 shadow-[0_0_28px_rgba(32,214,107,0.55)] hover:scale-[1.03] active:scale-95 transition-all shrink-0 cursor-pointer"
+                  title="Xem phim ngay"
+                  aria-label="Xem phim ngay"
+                >
+                  <Play className="w-5 h-5 fill-black text-black group-hover:scale-110 transition-transform" />
+                  <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-wide">Xem ngay</span>
+                </Link>
+              ) : (
               <Link
                 href={`/watch?slug=${current.slug}`}
                 className="group w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-gradient-to-tr from-[#20D66B] via-[#2AE376] to-[#10B981] hover:brightness-110 text-black flex items-center justify-center shadow-[0_0_24px_rgba(32,214,107,0.5)] hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
@@ -481,6 +526,7 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
               >
                 <Play className="w-5 h-5 fill-black text-black ml-0.5 group-hover:scale-110 transition-transform" />
               </Link>
+              )}
 
               <button
                 type="button"
@@ -513,6 +559,36 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
               </button>
             </div>
           </div>
+
+          {/* Pinned poster showcase (large screens only) */}
+          {pinned && (
+            <Link
+              href={`/phim/${current.slug}`}
+              aria-label={`Xem chi tiết ${current.name}`}
+              className={cn(
+                "hp-pin-poster hidden xl:block absolute right-14 top-24 w-[188px] aspect-[2/3] rounded-2xl overflow-hidden z-30 rotate-[3deg] hover:rotate-0 hover:scale-[1.03] transition-[transform,opacity] duration-500",
+                isTransitioning ? "opacity-0" : "opacity-100"
+              )}
+            >
+              <ResilientHeroImage
+                movie={current}
+                type="poster"
+                alt={current.name}
+                sizes="188px"
+                className="object-cover"
+              />
+              <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent" />
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span className="px-2 py-0.5 rounded-md bg-brand-green text-black text-[10.5px] font-extrabold uppercase">
+                  {current.quality || "FHD"}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-[#2a1600] text-[10.5px] font-extrabold uppercase">
+                  <Pin className="w-3 h-3 fill-[#2a1600] -rotate-45" />
+                  Ghim
+                </span>
+              </div>
+            </Link>
+          )}
 
           {/* 3. Unified Responsive Mini Preview Carousel Strip (Single DOM tree for Mobile + Desktop) */}
           {validMovies.length > 1 && (
@@ -553,11 +629,17 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
                         className="object-cover transition-transform duration-300 group-hover:scale-110"
                       />
 
+                      {isPinnedHero(movie.slug) && (
+                        <span className="absolute top-1 left-1 z-10 w-4.5 h-4.5 rounded-full bg-amber-400 flex items-center justify-center shadow-md" aria-label="Phim đã ghim">
+                          <Pin className="w-2.5 h-2.5 fill-[#2a1600] text-[#2a1600] -rotate-45" />
+                        </span>
+                      )}
+
                       {isActive && (
                         <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/60 overflow-hidden">
                           <div
                             key={`hero-progress-${currentIndex}`}
-                            className="h-full bg-brand-green"
+                            className={cn("h-full", pinned ? "bg-amber-400" : "bg-brand-green")}
                             style={{
                               animation: isPaused
                                 ? "none"

@@ -202,7 +202,7 @@ function HeaderComponent({}: HeaderProps) {
             <button
               type="button"
               onClick={() => setShowSearchOverlay(true)}
-              className="xmas-snowcap xmas-snowcap-inset relative flex items-center justify-between h-[38px] px-3.5 rounded-full bg-[#1E2228] hover:bg-[#262B33] border border-white/15 hover:border-brand-green/50 text-white transition-all duration-200 cursor-pointer group shadow-[0_4px_24px_rgba(0,0,0,0.7)] active:scale-95 shrink-0 overflow-hidden"
+              className="relative flex items-center justify-between h-[38px] px-3.5 rounded-full bg-[#1E2228] hover:bg-[#262B33] border border-white/15 hover:border-brand-green/50 text-white transition-all duration-200 cursor-pointer group shadow-[0_4px_24px_rgba(0,0,0,0.7)] active:scale-95 shrink-0 overflow-hidden"
               aria-label="Tìm kiếm phim"
             >
               <div className="flex items-center gap-2 z-10 min-w-0">
@@ -225,7 +225,7 @@ function HeaderComponent({}: HeaderProps) {
             type="button"
             onClick={() => setShowSearchOverlay(true)}
             aria-label="Tìm phim, thể loại..."
-            className="xmas-snowcap pointer-events-auto flex items-center h-[48px] px-4 w-[240px] rounded-2xl bg-[#0B100E]/[0.96] backdrop-blur-sm border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_28px_rgba(0,0,0,0.65)] hover:border-brand-green/50 hover:bg-[#0E1512] hover:shadow-[0_8px_28px_rgba(32,214,107,0.15)] transition-all duration-200 group cursor-pointer text-left"
+            className="pointer-events-auto flex items-center h-[48px] px-4 w-[240px] rounded-2xl bg-[#0B100E]/[0.96] backdrop-blur-sm border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_28px_rgba(0,0,0,0.65)] hover:border-brand-green/50 hover:bg-[#0E1512] hover:shadow-[0_8px_28px_rgba(32,214,107,0.15)] transition-all duration-200 group cursor-pointer text-left"
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <Search className="w-4 h-4 text-brand-green shrink-0 stroke-[2.2] group-hover:scale-110 transition-transform duration-200" />
@@ -249,7 +249,7 @@ function HeaderComponent({}: HeaderProps) {
           )}
 
           {/* Ô 3: 2 CÁI CÒN LẠI (Notification Bell + User Menu Bento Island) */}
-          <div className="xmas-snowcap xmas-snowcap-wide pointer-events-auto flex items-center gap-3 sm:gap-3.5 h-[48px] px-3.5 sm:px-4 rounded-2xl bg-[#0B100E]/[0.96] backdrop-blur-sm border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_28px_rgba(0,0,0,0.65)] hover:border-brand-green/40 hover:bg-[#0E1512] hover:shadow-[0_8px_28px_rgba(32,214,107,0.12)] transition-all duration-200">
+          <div className="pointer-events-auto flex items-center gap-3 sm:gap-3.5 h-[48px] px-3.5 sm:px-4 rounded-2xl bg-[#0B100E]/[0.96] backdrop-blur-sm border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_28px_rgba(0,0,0,0.65)] hover:border-brand-green/40 hover:bg-[#0E1512] hover:shadow-[0_8px_28px_rgba(32,214,107,0.12)] transition-all duration-200">
             <NotificationBell />
             <div className="h-5 w-px bg-white/15 shrink-0" />
             <UserMenu />

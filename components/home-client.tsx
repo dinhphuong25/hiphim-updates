@@ -5,6 +5,7 @@ import { useNewUpdates, useTopicsWithMovies } from "@/hooks/useApiHooks";
 import HeroSection from "@/components/hero-section";
 import MovieSection from "@/components/movie-section";
 import { filterHiddenMovies } from "@/lib/hidden-movies";
+import { orderHeroMovies } from "@/lib/pinned-movies";
 import { isClientAdmin } from "@/lib/vietnam-copyright";
 import { useUserAuth } from "@/context/user-auth-context";
 import { instantMovieStore } from "@/lib/instant-movie-store";
@@ -74,17 +75,8 @@ function HomeClientComponent({
       return true;
     });
 
-    // Luôn ưu tiên đưa Người Nhện: Khởi Đầu Mới lên vị trí số 1 (#01)
-    const spiderIdx = unique.findIndex(
-      (m: any) =>
-        m?.slug === "nguoi-nhen-khoi-dau-moi" ||
-        m?.name?.toLowerCase().includes("người nhện: khởi đầu mới")
-    );
-    if (spiderIdx > 0) {
-      const [spider] = unique.splice(spiderIdx, 1);
-      unique.unshift(spider);
-    }
-    return filterHiddenMovies(unique, { isAdmin });
+    // Pinned headliner (and previous #1) always lead the hero carousel
+    return filterHiddenMovies(orderHeroMovies(unique), { isAdmin });
   }, [featuredMovies, featuredMovie, heroMovie, displayMovies, isAdmin]);
 
   const displayTopicsMap = useMemo(() => {

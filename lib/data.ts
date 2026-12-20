@@ -2,6 +2,7 @@ import PhimApi from "@/libs/phimapi.com";
 import { getSiteConfig } from "@/lib/site-config";
 import { filterHiddenMovies } from "@/lib/hidden-movies";
 import { withEdgeCache } from "@/lib/kv-cache";
+import { HERO_PRIORITY_SLUGS, PINNED_HERO_SLUG, orderHeroMovies } from "@/lib/pinned-movies";
 
 export const TRENDING_FEATURED_SLUGS = [
   "nguoi-nhen-khoi-dau-moi",
@@ -111,7 +112,7 @@ export const getCachedFeaturedMovies = async () => {
     }
   } catch {}
 
-  const memKey = `featured-v10:${slugs.join(",")}:${autoPin}:${autoPinLimit}`;
+  const memKey = `featured-v12:${slugs.join(",")}:${autoPin}:${autoPinLimit}`;
   return withMemCache(memKey, 1800_000, async () => {
     try {
       // Avoid sequential waterfall against getCachedNewUpdates when curated slugs already fill the hero
@@ -128,33 +129,25 @@ export const getCachedFeaturedMovies = async () => {
         } catch {}
       }
 
-      const combinedSlugs = Array.from(new Set([...slugs, ...extraSlugs])).slice(0, 7);
-      const spiderPos = combinedSlugs.indexOf("nguoi-nhen-khoi-dau-moi");
-      if (spiderPos > 0) {
-        combinedSlugs.splice(spiderPos, 1);
-        combinedSlugs.unshift("nguoi-nhen-khoi-dau-moi");
-      } else if (spiderPos === -1) {
-        combinedSlugs.unshift("nguoi-nhen-khoi-dau-moi");
-      }
+      // Pinned headliners always lead the hero, followed by curated + auto-pinned titles
+      const combinedSlugs = Array.from(
+        new Set([...HERO_PRIORITY_SLUGS, ...slugs, ...extraSlugs])
+      ).slice(0, 7);
 
       const results = await Promise.allSettled(
         combinedSlugs.map((slug) => api.get(slug))
       );
-      const movies = results
-        .filter((r): r is PromiseFulfilledResult<{ movie: any; server: any[] }> => r.status === "fulfilled" && Boolean(r.value?.movie))
-        .map((r) => r.value.movie);
-
-      const spiderIdx = movies.findIndex((m: any) => m?.slug === "nguoi-nhen-khoi-dau-moi");
-      if (spiderIdx > 0) {
-        const [spider] = movies.splice(spiderIdx, 1);
-        movies.unshift(spider);
-      }
+      const movies = orderHeroMovies(
+        results
+          .filter((r): r is PromiseFulfilledResult<{ movie: any; server: any[] }> => r.status === "fulfilled" && Boolean(r.value?.movie))
+          .map((r) => r.value.movie)
+      );
 
       return movies.length > 0 ? filterHiddenMovies(movies).map(slimHeroMovie) : [];
     } catch {
       return [];
     }
-  }, undefined, true);
+  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
 };
 
 /** Single featured movie fallback */
@@ -172,7 +165,7 @@ export const getCachedNewUpdates = () =>
     } catch {
       return [];
     }
-  }, undefined, true);
+  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
 
 /** Topic movies cached 1h (Global KV backed) */
 export const getCachedTopicMovies = (slug: string, limit: number = 12) =>
@@ -183,7 +176,7 @@ export const getCachedTopicMovies = (slug: string, limit: number = 12) =>
     } catch {
       return [];
     }
-  }, undefined, true);
+  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
 
 export type RankingPeriod = "day" | "week" | "month" | "views" | "rating";
 
