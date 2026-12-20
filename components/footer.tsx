@@ -4,6 +4,15 @@ import { memo, useState, useEffect } from "react";
 import Link from "next/link";
 import { Scale, Shield, ShieldAlert, X } from "lucide-react";
 import BrandLogo from "@/components/ui/brand-logo";
+import { Dancing_Script } from "next/font/google";
+
+// Elegant script face for the founder credit (Vietnamese glyphs supported)
+const scriptFont = Dancing_Script({
+  weight: ["600", "700"],
+  subsets: ["latin", "vietnamese"],
+  display: "swap",
+  preload: false,
+});
 
 interface FooterProps {
   customFooterText?: string;
@@ -93,16 +102,11 @@ function FooterComponent({ customFooterText }: FooterProps = {}) {
 
         {/* Bottom Row: Copyright & Organization Info */}
         <div className="text-center space-y-1">
-          <p className="text-[12px] sm:text-[12.5px] text-white/90 font-bold tracking-tight">
+          <p className={`${scriptFont.className} text-[19px] sm:text-[21px] leading-tight text-white/85 font-semibold`}>
             Được thành lập bởi{" "}
-            <a
-              href="https://hitech.asia/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-inherit no-underline hover:text-brand-green transition-colors"
-            >
-              Hi Tech
-            </a>
+            <span className="font-bold text-[22px] sm:text-[24px] text-transparent bg-clip-text bg-gradient-to-r from-brand-green via-[#2cf580] to-emerald-300 drop-shadow-[0_0_10px_rgba(32,214,107,0.35)] pr-1">
+              Hi One
+            </span>
           </p>
           <p className="text-[11.5px] sm:text-[12px] text-white/65 font-medium">
             © 2026 Hi Phim. Toàn quyền được bảo lưu.
