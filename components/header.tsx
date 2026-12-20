@@ -121,7 +121,7 @@ function HeaderComponent({}: HeaderProps) {
         {/* ======================================================== */}
         {/* MOBILE HEADER: Single unified floating pill bar          */}
         {/* ======================================================== */}
-        <div className="lg:hidden w-full flex items-center justify-between min-w-0 pointer-events-auto h-[52px] px-2.5 sm:px-3 rounded-full bg-[#121518] border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.85)]">
+        <div className="lg:hidden w-full flex items-center justify-between min-w-0 pointer-events-auto h-[52px] px-2.5 sm:px-3 rounded-full bg-[var(--nav-glass-bg)] backdrop-blur-md border border-[var(--nav-glass-border)] shadow-[0_10px_30px_rgba(3,7,18,0.85),inset_0_1px_0_rgba(255,255,255,0.06)]">
           {/* Mobile Left: Back Button or Menu Button */}
           <div className="flex items-center gap-2 pointer-events-auto shrink-0 min-w-0">
             {hasFilters ? (
@@ -130,7 +130,7 @@ function HeaderComponent({}: HeaderProps) {
                 onClick={handleBack}
                 aria-label="Quay lại"
                 title="Quay lại"
-                className="relative flex items-center gap-1.5 h-[38px] px-3.5 rounded-full bg-[#1E2228] hover:bg-[#262B33] border border-white/15 hover:border-brand-green/50 shadow-[0_2px_10px_rgba(0,0,0,0.5)] active:scale-95 transition-all duration-200 cursor-pointer group shrink-0 select-none touch-manipulation"
+                className="relative flex items-center gap-1.5 h-[38px] px-3.5 rounded-full bg-[var(--nav-glass-surface)] hover:bg-[#1E2940] border border-[var(--nav-glass-border)] hover:border-brand-green/50 shadow-[0_2px_10px_rgba(0,0,0,0.5)] active:scale-95 transition-all duration-200 cursor-pointer group shrink-0 select-none touch-manipulation"
               >
                 <ChevronLeft className="w-4 h-4 text-brand-green stroke-[2.4] shrink-0" />
                 <span className="text-[13px] font-extrabold text-white tracking-wide leading-none select-none">
@@ -153,8 +153,8 @@ function HeaderComponent({}: HeaderProps) {
                 className={cn(
                   "relative flex items-center gap-1.5 h-[38px] px-3.5 rounded-full border transition-all duration-200 cursor-pointer group shrink-0 select-none touch-manipulation overflow-hidden",
                   isMenuOpen
-                    ? "bg-[#1B2A22] border-brand-green"
-                    : "bg-[#1E2228] hover:bg-[#262B33] border border-white/15 hover:border-brand-green/50 shadow-[0_2px_10px_rgba(0,0,0,0.5)]",
+                    ? "bg-[var(--nav-active-bg)] border-brand-green"
+                    : "bg-[var(--nav-glass-surface)] hover:bg-[#1E2940] border border-[var(--nav-glass-border)] hover:border-brand-green/50 shadow-[0_2px_10px_rgba(0,0,0,0.5)]",
                   "active:scale-95"
                 )}
               >
@@ -202,7 +202,7 @@ function HeaderComponent({}: HeaderProps) {
             <button
               type="button"
               onClick={() => setShowSearchOverlay(true)}
-              className="relative flex items-center justify-between h-[38px] px-3.5 rounded-full bg-[#1E2228] hover:bg-[#262B33] border border-white/15 hover:border-brand-green/50 text-white transition-all duration-200 cursor-pointer group shadow-[0_4px_24px_rgba(0,0,0,0.7)] active:scale-95 shrink-0 overflow-hidden"
+              className="relative flex items-center justify-between h-[38px] px-3.5 rounded-full bg-[var(--nav-glass-surface)] hover:bg-[#1E2940] border border-[var(--nav-glass-border)] hover:border-brand-green/50 text-white transition-all duration-200 cursor-pointer group shadow-[0_4px_24px_rgba(0,0,0,0.7)] active:scale-95 shrink-0 overflow-hidden"
               aria-label="Tìm kiếm phim"
             >
               <div className="flex items-center gap-2 z-10 min-w-0">

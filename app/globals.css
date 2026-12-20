@@ -23,6 +23,16 @@
     --brand-green-hover: #2AE376;
     --cinema-gold: #D7C7A0;
 
+    /* Midnight navy-slate glass tokens (gradual UI transition) */
+    --midnight-bg: #070B14;
+    --midnight-surface: #0D1424;
+    --midnight-elevated: #162036;
+    --midnight-border: rgba(148, 163, 184, 0.18);
+    --nav-glass-bg: rgba(13, 20, 36, 0.88);
+    --nav-glass-surface: rgba(24, 34, 56, 0.90);
+    --nav-glass-border: rgba(148, 163, 184, 0.18);
+    --nav-active-bg: rgba(32, 214, 107, 0.14);
+
     --background: 160 20% 2%;
     --foreground: 80 10% 95%;
     --card: 150 15% 8%;

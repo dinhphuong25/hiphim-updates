@@ -564,7 +564,7 @@ function SidebarContent({
           WebkitTransform: isMovieDetailPage && isDetailNavCollapsed ? "translate3d(0, 100%, 0)" : "translate3d(0, 0, 0)",
         }}
       >
-        <div className="w-full max-w-lg mx-auto h-[56px] flex items-center justify-between px-2 rounded-full bg-[#121518] border border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.9)] pointer-events-auto">
+        <div className="w-full max-w-lg mx-auto h-[56px] flex items-center justify-between px-2 rounded-full bg-[var(--nav-glass-bg)] backdrop-blur-md border border-[var(--nav-glass-border)] shadow-[0_10px_34px_rgba(3,7,18,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] pointer-events-auto">
           {/* Tab 1: Trang Chủ */}
           {(() => {
             const active = currentActiveTab === "/";
@@ -577,14 +577,14 @@ function SidebarContent({
                 aria-label="Trang Chủ"
               >
                 {active ? (
-                  <div className="w-[88%] h-[44px] rounded-full bg-[#1B2A22] border border-brand-green/35 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
+                  <div className="w-[88%] h-[44px] rounded-full bg-[var(--nav-active-bg)] border border-brand-green/40 shadow-[0_0_14px_rgba(32,214,107,0.12)] flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
                     <SidebarAnimatedIcon type="home" size={20} className="text-brand-green" isActive={true} />
                     <span className="text-[10px] font-bold text-brand-green tracking-tight leading-none">
                       Trang chủ
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-white/70 hover:text-white transition-colors">
+                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-slate-300/75 hover:text-white transition-colors">
                     <SidebarAnimatedIcon type="home" size={19} className="opacity-80" />
                     <span className="text-[9.5px] font-semibold tracking-tight leading-none">
                       Trang chủ
@@ -607,14 +607,14 @@ function SidebarContent({
                 aria-label="Lịch Sử Xem"
               >
                 {active ? (
-                  <div className="w-[88%] h-[44px] rounded-full bg-[#1B2A22] border border-brand-green/35 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
+                  <div className="w-[88%] h-[44px] rounded-full bg-[var(--nav-active-bg)] border border-brand-green/40 shadow-[0_0_14px_rgba(32,214,107,0.12)] flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
                     <SidebarAnimatedIcon type="history" size={20} className="text-brand-green" isActive={true} />
                     <span className="text-[10px] font-bold text-brand-green tracking-tight leading-none">
                       Lịch sử
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-white/70 hover:text-white transition-colors">
+                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-slate-300/75 hover:text-white transition-colors">
                     <SidebarAnimatedIcon type="history" size={19} className="opacity-80" />
                     <span className="text-[9.5px] font-semibold tracking-tight leading-none">
                       Lịch sử
@@ -637,14 +637,14 @@ function SidebarContent({
                 aria-label="Yêu Thích"
               >
                 {active ? (
-                  <div className="w-[88%] h-[44px] rounded-full bg-[#1B2A22] border border-brand-green/35 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
+                  <div className="w-[88%] h-[44px] rounded-full bg-[var(--nav-active-bg)] border border-brand-green/40 shadow-[0_0_14px_rgba(32,214,107,0.12)] flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
                     <SidebarAnimatedIcon type="heart" size={20} className="text-brand-green" isActive={true} />
                     <span className="text-[10px] font-bold text-brand-green tracking-tight leading-none">
                       Yêu thích
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-white/70 hover:text-white transition-colors">
+                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-slate-300/75 hover:text-white transition-colors">
                     <SidebarAnimatedIcon type="heart" size={19} className="opacity-80" />
                     <span className="text-[9.5px] font-semibold tracking-tight leading-none">
                       Yêu thích
@@ -675,7 +675,7 @@ function SidebarContent({
                 aria-label="Tài Khoản"
               >
                 {active ? (
-                  <div className="w-[88%] h-[44px] rounded-full bg-[#1B2A22] border border-brand-green/35 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
+                  <div className="w-[88%] h-[44px] rounded-full bg-[var(--nav-active-bg)] border border-brand-green/40 shadow-[0_0_14px_rgba(32,214,107,0.12)] flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150">
                     {user?.avatar ? (
                       <div className="w-[19px] h-[19px] rounded-full overflow-hidden shrink-0 border border-brand-green relative">
                         <Image src={user.avatar} alt="" fill unoptimized className="object-cover" sizes="19px" />
@@ -688,7 +688,7 @@ function SidebarContent({
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-white/70 hover:text-white transition-colors">
+                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-slate-300/75 hover:text-white transition-colors">
                     {user?.avatar ? (
                       <div className="w-[20px] h-[20px] rounded-full overflow-hidden shrink-0 border border-white/20 relative">
                         <Image src={user.avatar} alt="" fill unoptimized className="object-cover" sizes="20px" />
@@ -724,7 +724,7 @@ function SidebarContent({
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-white/70 hover:text-white transition-colors">
+                  <div className="flex flex-col items-center justify-center gap-1 py-1 text-slate-300/75 hover:text-white transition-colors">
                     <SidebarAnimatedIcon type="smartphone" size={19} className="opacity-80" />
                     <span className="text-[9.5px] font-semibold tracking-tight leading-none">
                       Tải app

@@ -42,6 +42,14 @@ const config: Config = {
           gold: "#D7C7A0",
         },
 
+        // MIDNIGHT NAVY-SLATE TOKENS (gradual UI migration)
+        midnight: {
+          bg: "var(--midnight-bg)",
+          surface: "var(--midnight-surface)",
+          elevated: "var(--midnight-elevated)",
+          border: "var(--midnight-border)",
+        },
+
         // Shadcn UI compat
         card: { DEFAULT: "#111714", foreground: "#F4F5F2" },
         popover: { DEFAULT: "#0B100E", foreground: "#F4F5F2" },
