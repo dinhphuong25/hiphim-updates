@@ -561,3 +561,11 @@ video::-webkit-media-controls-download-button {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q0 0 6 0H94Q100 0 100 6Q96 8 92 6Q88 11 84 7Q78 9 72 6Q66 10 60 7Q54 12 48 7Q42 9 36 6Q30 10 24 7Q18 9 12 6Q6 10 0 6Z' fill='%23F8FAFC'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
 }
+
+/* Variant for containers with overflow-hidden: snow sits just inside the top edge */
+.xmas .xmas-snowcap-inset::before {
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 7px;
+}
