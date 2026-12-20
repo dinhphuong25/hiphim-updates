@@ -18,6 +18,7 @@ export const metadata: Metadata = {
     description: "Tải app Hi Phim cho điện thoại iPhone và Android. Xem phim Full HD mượt mà, đồng bộ lịch sử xem thông minh.",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
+  alternates: { canonical: "https://hiphim.one/tai-app" },
 };
 
 export default function TaiAppPage() {

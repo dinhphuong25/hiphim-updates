@@ -24,6 +24,7 @@ export const metadata: Metadata = {
       "Bảng xếp hạng phim mới cập nhật liên tục: Top ngày, top tuần, top tháng, top view và top rating trên Hi Phim.",
     type: "website",
   },
+  alternates: { canonical: "https://hiphim.one/bang-xep-hang" },
 };
 
 export default async function RankingPage() {

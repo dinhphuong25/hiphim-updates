@@ -380,7 +380,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
       return;
     }
 
-    const cacheKey = trimmed.toLowerCase();
+    const cacheKey = `${isAdmin ? "a" : "u"}:${trimmed.toLowerCase()}`;
     if (searchCache.has(cacheKey)) {
       const cached = searchCache.get(cacheKey)!;
       startTransition(() => {
@@ -511,7 +511,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, isAdmin]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

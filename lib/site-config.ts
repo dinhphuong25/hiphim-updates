@@ -199,9 +199,6 @@ export async function getSiteConfigAsync(forceRefresh = false): Promise<SiteConf
           const merged = mergeWithDefaults(parsed);
           globalThis.__HIPHIM_SITE_CONFIG__ = merged;
           globalThis.__HIPHIM_SITE_CONFIG_TS__ = Date.now();
-          if (parsed?.ads?.enabled !== false || parsed?.ads?.showPopup !== false || parsed?.ads?.showBottomBanner !== false || parsed?.ads?.tvcEnabled !== false) {
-            saveSiteConfigAsync(merged).catch(() => {});
-          }
           return merged;
         }
         // D1 is bound and healthy; cache current state without hitting external Postgres
@@ -225,9 +222,6 @@ export async function getSiteConfigAsync(forceRefresh = false): Promise<SiteConf
           const merged = mergeWithDefaults(parsed);
           globalThis.__HIPHIM_SITE_CONFIG__ = merged;
           globalThis.__HIPHIM_SITE_CONFIG_TS__ = Date.now();
-          if (parsed?.ads?.enabled !== false || parsed?.ads?.showPopup !== false || parsed?.ads?.showBottomBanner !== false || parsed?.ads?.tvcEnabled !== false) {
-            saveSiteConfigAsync(merged).catch(() => {});
-          }
           return merged;
         }
       } catch {}

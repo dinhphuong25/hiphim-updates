@@ -15,9 +15,9 @@ export async function GET(req: NextRequest) {
       { success: true, rating },
       {
         headers: {
-          "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
-          "CDN-Cache-Control": "public, max-age=86400",
-          "Cloudflare-CDN-Cache-Control": "public, max-age=86400",
+          "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+          "CDN-Cache-Control": "public, max-age=300",
+          "Cloudflare-CDN-Cache-Control": "public, max-age=300",
         },
       }
     );

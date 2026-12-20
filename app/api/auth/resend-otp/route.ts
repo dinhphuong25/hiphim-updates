@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("Resend OTP error:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Đã xảy ra lỗi khi gửi lại mã OTP" },
+      { success: false, error: "Đã xảy ra lỗi khi gửi lại mã OTP" },
       { status: 500 }
     );
   }

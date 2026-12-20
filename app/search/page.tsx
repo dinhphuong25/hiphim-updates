@@ -50,6 +50,8 @@ export async function generateMetadata({ searchParams }: SearchPageProps) {
       type: "website",
       images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Tìm Kiếm Phim - Hi Phim" }],
     },
+    alternates: { canonical: "https://hiphim.one/search" },
+    robots: { index: false, follow: true },
   };
 }
 

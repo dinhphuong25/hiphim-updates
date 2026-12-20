@@ -110,9 +110,10 @@ function SearchPanel({ open, onClose, categories = [] }: SearchPanelProps) {
   const fetchSuggestions = useCallback(async (searchQuery: string) => {
     if (searchQuery.length < 2) { setSuggestions([]); return; }
 
-    const cached = cacheRef.current.get(searchQuery);
-    if (cached) { setSuggestions(cached); return; }
     if (!isAdmin && isVietnameseQuery(searchQuery)) { setSuggestions([]); setIsLoading(false); return; }
+    const cacheKey = `${isAdmin ? "a" : "u"}:${searchQuery}`;
+    const cached = cacheRef.current.get(cacheKey);
+    if (cached) { setSuggestions(cached); return; }
 
     abortRef.current?.abort();
     abortRef.current = new AbortController();
@@ -167,14 +168,14 @@ function SearchPanel({ open, onClose, categories = [] }: SearchPanelProps) {
           });
       }
 
-      cacheRef.current.set(searchQuery, results);
+      cacheRef.current.set(`${isAdmin ? "a" : "u"}:${searchQuery}`, results);
       setSuggestions(results);
     } catch (err: any) {
       if (err?.name !== "AbortError") setSuggestions([]);
     } finally {
       setIsLoading(false);
     }
-  }, [categories]);
+  }, [categories, isAdmin]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;

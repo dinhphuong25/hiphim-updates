@@ -144,13 +144,7 @@ function isValidCsrfOrigin(request: NextRequest): boolean {
         try {
             const parsed = new URL(rawUrl);
             const h = parsed.hostname.toLowerCase();
-            return (
-                h === currentHost ||
-                ALLOWED_ORIGINS.includes(h) ||
-                h.endsWith('.workers.dev') ||
-                h.endsWith('.pages.dev') ||
-                h.endsWith('.vercel.app')
-            );
+            return h === currentHost || ALLOWED_ORIGINS.includes(h);
         } catch {
             return false;
         }
@@ -246,6 +240,11 @@ const SUSPICIOUS_PATTERNS = [
 
 function containsSuspiciousPayload(urlStr: string): boolean {
   return SUSPICIOUS_PATTERNS.some((pattern) => pattern.test(urlStr));
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 async function checkVerifiedAdminCookies(request: NextRequest): Promise<boolean> {
@@ -400,15 +399,18 @@ export async function proxy(request: NextRequest) {
     const isMaintenanceActive = 
         process.env.MAINTENANCE_MODE === 'true' || 
         process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true' ||
+        request.headers.get('x-hiphim-maintenance') === '1' ||
         maintenanceCookie === 'true' ||
         (globalThis as any).__HIPHIM_MAINTENANCE__?.enabled === true ||
         (globalThis as any).__HIPHIM_SITE_CONFIG__?.maintenance?.enabled === true;
+
+    const expectedBypassCookie = hasCustomSecret ? await sha256Hex(`hiphim-bypass:${configuredSecret}`) : '';
 
     if (isMaintenanceActive && !isExemptPath) {
         const isVerifiedAdmin = await checkVerifiedAdminCookies(request);
         const hasValidBypass =
             isVerifiedAdmin ||
-            (hasCustomSecret && (bypassToken === configuredSecret || bypassCookie === configuredSecret));
+            (hasCustomSecret && (bypassToken === configuredSecret || bypassCookie === expectedBypassCookie));
 
         if (!hasValidBypass) {
             const maintenanceUrl = new URL('/maintenance', request.url);
@@ -427,7 +429,7 @@ export async function proxy(request: NextRequest) {
         const cleanUrl = request.nextUrl.clone();
         cleanUrl.searchParams.delete('bypass');
         const response = NextResponse.redirect(cleanUrl);
-        response.cookies.set('hiphim_maintenance_bypass', configuredSecret!, {
+        response.cookies.set('hiphim_maintenance_bypass', expectedBypassCookie, {
             path: '/',
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
@@ -523,7 +525,6 @@ export async function proxy(request: NextRequest) {
         'Content-Security-Policy',
         "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://player.phimapi.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https: wss: blob:; frame-src 'self' https:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
     );
-    response.headers.set('Vary', 'Accept-Encoding');
     
     if (isCacheableAsset(pathname)) {
         response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');

@@ -22,6 +22,9 @@ export async function generateMetadata({ searchParams }: NewUpdatesProps) {
       type: "website",
       images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Phim Mới Cập Nhật - Hi Phim" }],
     },
+    alternates: {
+      canonical: `https://hiphim.one/new-updates${index > 1 ? `?index=${index}` : ""}`,
+    },
   };
 }
 

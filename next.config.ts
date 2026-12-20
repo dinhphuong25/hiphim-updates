@@ -108,9 +108,9 @@ const nextConfig: NextConfig = {
       {
         source: "/api/rating",
         headers: [
-          { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" },
-          { key: "CDN-Cache-Control", value: "public, max-age=86400" },
-          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=86400" },
+          { key: "Cache-Control", value: "public, max-age=60, s-maxage=300, stale-while-revalidate=3600" },
+          { key: "CDN-Cache-Control", value: "public, max-age=300" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=300" },
         ],
       },
       {

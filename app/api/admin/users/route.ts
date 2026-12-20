@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthorizedAdminRequest } from "@/lib/admin-auth";
+import { getAdminLevel } from "@/lib/admin-auth";
 import {
   adminResetPasswordPersistent,
   banUserPersistent,
   changeUserRolePersistent,
   clearUserWatchingPersistent,
   deleteUserPersistent,
+  findUserByIdPersistent,
   getAllUsersForAdminPersistent,
+  isSuperAdmin,
   setUserVerifiedPersistent,
   unbanUserPersistent,
 } from "@/lib/user-store";
 
 export async function GET(req: NextRequest) {
-  const isAuthorized = await isAuthorizedAdminRequest(req);
+  const isAuthorized = (await getAdminLevel(req)) !== null;
 
   if (!isAuthorized) {
     return NextResponse.json(
@@ -32,16 +34,16 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error("Admin get users error:", err);
     return NextResponse.json(
-      { success: false, error: "Lỗi tải danh sách người dùng: " + err?.message },
+      { success: false, error: "Lỗi tải danh sách người dùng" },
       { status: 500 }
     );
   }
 }
 
 export async function POST(req: NextRequest) {
-  const isAuthorized = await isAuthorizedAdminRequest(req);
+  const adminLevel = await getAdminLevel(req);
 
-  if (!isAuthorized) {
+  if (!adminLevel) {
     return NextResponse.json(
       { success: false, error: "Unauthorized: Yêu cầu quyền Super Admin" },
       { status: 401 }
@@ -57,6 +59,18 @@ export async function POST(req: NextRequest) {
         { success: false, error: "Thiếu thông tin người dùng hoặc hành động" },
         { status: 400 }
       );
+    }
+
+    // Only the Super Admin may act on admin accounts or grant the admin role
+    if (adminLevel !== "superadmin") {
+      const target = await findUserByIdPersistent(String(userId));
+      const targetIsPrivileged = Boolean(target && (isSuperAdmin(target) || target.role === "admin"));
+      if (targetIsPrivileged || (action === "change_role" && body.newRole === "admin")) {
+        return NextResponse.json(
+          { success: false, error: "Chỉ Super Admin mới có quyền thao tác với tài khoản quản trị" },
+          { status: 403 }
+        );
+      }
     }
 
     if (action === "ban_temp") {
@@ -170,7 +184,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("Admin user action error:", err);
     return NextResponse.json(
-      { success: false, error: "Lỗi xử lý hành động: " + err?.message },
+      { success: false, error: "Lỗi xử lý hành động" },
       { status: 500 }
     );
   }

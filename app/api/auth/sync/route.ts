@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("Sync error:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Đã xảy ra lỗi khi đồng bộ dữ liệu" },
+      { success: false, error: "Đã xảy ra lỗi khi đồng bộ dữ liệu" },
       { status: 500 }
     );
   }

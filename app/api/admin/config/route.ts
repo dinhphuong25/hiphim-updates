@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSiteConfigAsync, saveSiteConfigAsync } from "@/lib/site-config";
+import { DEFAULT_SITE_CONFIG, getSiteConfigAsync, saveSiteConfigAsync, type SiteConfig } from "@/lib/site-config";
 import { isAuthorizedAdminRequest } from "@/lib/admin-auth";
-import { setMaintenanceState } from "@/lib/maintenance";
+import { syncMaintenanceFlag } from "@/lib/maintenance";
 import { revalidatePath, revalidateTag } from "next/cache";
+
+const ALLOWED_CONFIG_KEYS = new Set(Object.keys(DEFAULT_SITE_CONFIG));
+
+function pickAllowedConfig(body: unknown): Partial<SiteConfig> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return {};
+  const picked: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (ALLOWED_CONFIG_KEYS.has(key)) picked[key] = value;
+  }
+  return picked as Partial<SiteConfig>;
+}
 
 export async function GET(req: NextRequest) {
   const isAuthorized = await isAuthorizedAdminRequest(req);
@@ -32,12 +43,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = pickAllowedConfig(await req.json());
     const updatedConfig = await saveSiteConfigAsync(body);
 
-    // Synchronize maintenance state if included
+    // Mirror maintenance flag to KV so every isolate and cached page honours it
     if (body.maintenance) {
-      setMaintenanceState(body.maintenance);
+      await syncMaintenanceFlag(Boolean(updatedConfig.maintenance?.enabled));
     }
 
     // Revalidate Next.js pages so changes take effect immediately
@@ -83,7 +94,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("Config save error:", err);
     return NextResponse.json(
-      { success: false, error: "Lỗi lưu cấu hình: " + err?.message },
+      { success: false, error: "Lỗi lưu cấu hình" },
       { status: 500 }
     );
   }

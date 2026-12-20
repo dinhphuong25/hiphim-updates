@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS hiphim_ratings (
 );
 CREATE INDEX IF NOT EXISTS idx_hiphim_ratings_updated ON hiphim_ratings (updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS hiphim_rating_votes (
+  slug TEXT NOT NULL,
+  voter TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (slug, voter)
+);
+
 CREATE TABLE IF NOT EXISTS hiphim_reports (
   id TEXT PRIMARY KEY,
   movie_slug TEXT NOT NULL,
@@ -56,6 +64,8 @@ CREATE TABLE IF NOT EXISTS hiphim_reports (
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_created ON hiphim_reports (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_status ON hiphim_reports (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_slug ON hiphim_reports (movie_slug);
+CREATE INDEX IF NOT EXISTS idx_hiphim_reports_user_email ON hiphim_reports (user_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hiphim_reports_user_id ON hiphim_reports (user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS hiphim_system_notifications (
   id TEXT PRIMARY KEY,
@@ -67,6 +77,7 @@ CREATE TABLE IF NOT EXISTS hiphim_system_notifications (
   author TEXT,
   data TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_hiphim_notif_created ON hiphim_system_notifications (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS hiphim_site_config (
   key TEXT PRIMARY KEY,

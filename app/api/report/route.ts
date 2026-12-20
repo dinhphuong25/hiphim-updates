@@ -35,10 +35,10 @@ export async function POST(req: NextRequest) {
 
     const { movieSlug, movieName, episodeName, serverName, issueType, description } = body;
 
-    // Verify user authentication
-    let userId = body.userId ? String(body.userId).trim() : undefined;
-    let userEmail = body.userEmail ? String(body.userEmail).trim() : undefined;
-    let userName = body.userName ? String(body.userName).trim() : undefined;
+    // Identity comes only from the signed session cookie (never from the request body)
+    let userId: string | undefined;
+    let userEmail: string | undefined;
+    let userName: string | undefined;
 
     const userToken = req.cookies.get(USER_COOKIE_NAME)?.value;
     if (userToken) {
@@ -46,7 +46,10 @@ export async function POST(req: NextRequest) {
       if (userPayload) {
         userId = userPayload.userId;
         userEmail = userPayload.email;
-        userName = userPayload.name || userName || userPayload.email.split("@")[0];
+        userName =
+          userPayload.name ||
+          (body.userName ? String(body.userName).trim().slice(0, 80) : undefined) ||
+          userPayload.email.split("@")[0];
       }
     }
 

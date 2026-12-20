@@ -155,3 +155,71 @@ export async function recordFailedAttempt(
 export async function clearAttemptLockout(key: string): Promise<void> {
   await deleteEntry(key);
 }
+
+/**
+ * Atomically reserves one attempt BEFORE the secret is verified, so concurrent
+ * requests cannot exceed `maxAttempts` guesses per window.
+ */
+export async function beginAttempt(
+  key: string,
+  maxAttempts: number,
+  windowMs: number
+): Promise<{ allowed: boolean; count: number; remaining: number; waitMinutes: number }> {
+  const now = Date.now();
+  const resetAt = now + windowMs;
+  let row: { count: number; lock_until: number } | null = null;
+
+  const d1 = await getD1Database();
+  if (d1 && (await ensureRateLimitTable())) {
+    try {
+      row = await d1
+        .prepare(
+          `INSERT INTO hiphim_rate_limits (key, count, reset_at, lock_until)
+           VALUES (?1, 1, ?2, 0)
+           ON CONFLICT (key) DO UPDATE SET
+             count = CASE
+               WHEN lock_until > 0 AND lock_until <= ?3 THEN 1
+               WHEN lock_until = 0 AND reset_at <= ?3 THEN 1
+               WHEN lock_until > ?3 THEN count
+               ELSE count + 1 END,
+             lock_until = CASE WHEN lock_until > 0 AND lock_until <= ?3 THEN 0 ELSE lock_until END,
+             reset_at = CASE WHEN lock_until > ?3 THEN reset_at ELSE ?2 END
+           RETURNING count, lock_until`
+        )
+        .bind(key, resetAt, now)
+        .first<{ count: number; lock_until: number }>();
+    } catch (err) {
+      console.warn("[RateLimit] D1 atomic attempt fallback to memory:", err);
+      row = null;
+    }
+  }
+
+  if (!row) {
+    const entry = memoryStore.get(key);
+    if (!entry || (entry.lock_until > 0 && entry.lock_until <= now) || (entry.lock_until === 0 && entry.reset_at <= now)) {
+      row = { count: 1, lock_until: 0 };
+      memoryStore.set(key, { key, count: 1, reset_at: resetAt, lock_until: 0 });
+    } else if (entry.lock_until > now) {
+      row = { count: entry.count, lock_until: entry.lock_until };
+    } else {
+      entry.count += 1;
+      entry.reset_at = resetAt;
+      row = { count: entry.count, lock_until: 0 };
+    }
+  }
+
+  const count = Number(row.count);
+  const lockUntil = Number(row.lock_until);
+  if (lockUntil > now || count > maxAttempts) {
+    if (lockUntil <= now) await lockAttempts(key, count, windowMs);
+    const until = lockUntil > now ? lockUntil : now + windowMs;
+    return { allowed: false, count, remaining: 0, waitMinutes: Math.max(1, Math.ceil((until - now) / 60_000)) };
+  }
+  return { allowed: true, count, remaining: Math.max(0, maxAttempts - count), waitMinutes: 0 };
+}
+
+/** Locks the key for `lockoutMs` (used after the final failed attempt). */
+export async function lockAttempts(key: string, count: number, lockoutMs: number): Promise<void> {
+  const now = Date.now();
+  await writeEntry({ key, count, reset_at: now + lockoutMs, lock_until: now + lockoutMs });
+}

@@ -1,57 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getMaintenanceState,
-  setMaintenanceState,
+  getMaintenanceStateAsync,
+  setMaintenanceStateAsync,
+  verifyMaintenanceToken,
+  computeBypassCookieValue,
   MAINTENANCE_COOKIE_NAME,
   BYPASS_COOKIE_NAME,
 } from "@/lib/maintenance";
 import { isAuthorizedAdminRequest } from "@/lib/admin-auth";
 
-function hasConfiguredMaintenanceSecret(secret: string | null | undefined): boolean {
-  const envSecret = process.env.SYSTEM_MAINTENANCE_TOKEN;
-  if (!envSecret || envSecret === "hiphim_secret_2026") return false;
-  return Boolean(secret && secret === envSecret);
-}
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+  "CDN-Cache-Control": "no-store",
+  "Cloudflare-CDN-Cache-Control": "no-store",
+};
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = req.nextUrl;
-  const action = searchParams.get("action");
-  const secret = searchParams.get("secret") || searchParams.get("token");
-  const reason = searchParams.get("reason");
-  const duration = parseInt(searchParams.get("duration") || "60", 10);
+const DEFAULT_REASON = "Hệ thống đang được nâng cấp định kỳ để cải thiện tốc độ và dịch vụ.";
 
-  // 1. Public read-only status check
-  if (!action) {
-    const state = getMaintenanceState();
-    return NextResponse.json(state, {
-      headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-        "CDN-Cache-Control": "no-store",
-        "Cloudflare-CDN-Cache-Control": "no-store",
-      },
-    });
-  }
+type Action = "enable" | "disable" | "bypass";
 
-  // Require authenticated Admin session OR a custom environment SYSTEM_MAINTENANCE_TOKEN
-  const isAdmin = await isAuthorizedAdminRequest(req);
-  const isSecretValid = hasConfiguredMaintenanceSecret(secret);
-
-  if (!isAdmin && !isSecretValid) {
-    return NextResponse.json(
-      { success: false, error: "Unauthorized. Admin authentication required." },
-      { status: 401 }
-    );
-  }
-
-  // 2. Admin Bypass Verification
+async function performAction(action: string | null, durationMinutes: number, reason?: string | null) {
   if (action === "bypass") {
-    const res = NextResponse.json({
-      success: true,
-      message: "Admin bypass verified successfully",
-    });
+    const res = NextResponse.json({ success: true, message: "Admin bypass verified successfully" }, { headers: NO_STORE_HEADERS });
     const envSecret = process.env.SYSTEM_MAINTENANCE_TOKEN;
     if (envSecret) {
-      res.cookies.set(BYPASS_COOKIE_NAME, envSecret, {
+      res.cookies.set(BYPASS_COOKIE_NAME, await computeBypassCookieValue(envSecret), {
         path: "/",
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -62,22 +35,18 @@ export async function GET(req: NextRequest) {
     return res;
   }
 
-  // 3. Enable / Disable Maintenance Mode
   if (action === "enable") {
-    const estimatedEndTime = new Date(Date.now() + duration * 60 * 1000).toISOString();
-    const updatedState = setMaintenanceState({
+    const minutes = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 60;
+    const state = await setMaintenanceStateAsync({
       enabled: true,
-      reason: reason || "Hệ thống đang được nâng cấp định kỳ để cải thiện tốc độ và dịch vụ.",
+      reason: reason || DEFAULT_REASON,
       startedAt: new Date().toISOString(),
-      estimatedEndTime,
+      estimatedEndTime: new Date(Date.now() + minutes * 60 * 1000).toISOString(),
     });
-
-    const res = NextResponse.json({
-      success: true,
-      message: "Maintenance mode enabled successfully",
-      state: updatedState,
-    });
-
+    const res = NextResponse.json(
+      { success: true, message: "Maintenance mode enabled successfully", state },
+      { headers: NO_STORE_HEADERS }
+    );
     res.cookies.set(MAINTENANCE_COOKIE_NAME, "true", {
       path: "/",
       httpOnly: false,
@@ -85,21 +54,15 @@ export async function GET(req: NextRequest) {
       sameSite: "lax",
       maxAge: 86400 * 3,
     });
-
     return res;
   }
 
   if (action === "disable") {
-    const updatedState = setMaintenanceState({
-      enabled: false,
-    });
-
-    const res = NextResponse.json({
-      success: true,
-      message: "Maintenance mode disabled successfully",
-      state: updatedState,
-    });
-
+    const state = await setMaintenanceStateAsync({ enabled: false });
+    const res = NextResponse.json(
+      { success: true, message: "Maintenance mode disabled successfully", state },
+      { headers: NO_STORE_HEADERS }
+    );
     res.cookies.set(MAINTENANCE_COOKIE_NAME, "false", {
       path: "/",
       httpOnly: false,
@@ -107,78 +70,59 @@ export async function GET(req: NextRequest) {
       sameSite: "lax",
       maxAge: 0,
     });
-
     return res;
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
 }
 
+function isValidAction(action: unknown): action is Action {
+  return action === "enable" || action === "disable" || action === "bypass";
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = req.nextUrl;
+  const action = searchParams.get("action");
+
+  // 1. Public read-only status check
+  if (!action) {
+    const state = await getMaintenanceStateAsync();
+    return NextResponse.json(state, { headers: NO_STORE_HEADERS });
+  }
+
+  // State-changing GET requests are only accepted with the operator secret (never with
+  // cookies alone) so a cross-site link cannot toggle maintenance for a logged-in admin.
+  const secret = searchParams.get("secret") || searchParams.get("token");
+  if (!isValidAction(action) || !verifyMaintenanceToken(secret)) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized. Use POST with an admin session." },
+      { status: 401 }
+    );
+  }
+
+  return performAction(action, parseInt(searchParams.get("duration") || "60", 10), searchParams.get("reason"));
+}
+
 export async function POST(req: NextRequest) {
+  let body: { action?: string; secret?: string; duration?: number; reason?: string };
   try {
-    const body = await req.json();
-    const { action, secret, duration = 60, reason } = body;
-
-    const isAdmin = await isAuthorizedAdminRequest(req);
-    const isSecretValid = hasConfiguredMaintenanceSecret(secret);
-
-    if (!isAdmin && !isSecretValid) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized. Admin authentication required." },
-        { status: 401 }
-      );
-    }
-
-    if (action === "enable") {
-      const estimatedEndTime = new Date(Date.now() + Number(duration) * 60 * 1000).toISOString();
-      const updatedState = setMaintenanceState({
-        enabled: true,
-        reason: reason || "Hệ thống đang được nâng cấp định kỳ.",
-        startedAt: new Date().toISOString(),
-        estimatedEndTime,
-      });
-
-      const res = NextResponse.json({
-        success: true,
-        message: "Maintenance mode enabled successfully",
-        state: updatedState,
-      });
-
-      res.cookies.set(MAINTENANCE_COOKIE_NAME, "true", {
-        path: "/",
-        httpOnly: false,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 86400 * 3,
-      });
-
-      return res;
-    }
-
-    if (action === "disable") {
-      const updatedState = setMaintenanceState({
-        enabled: false,
-      });
-
-      const res = NextResponse.json({
-        success: true,
-        message: "Maintenance mode disabled successfully",
-        state: updatedState,
-      });
-
-      res.cookies.set(MAINTENANCE_COOKIE_NAME, "false", {
-        path: "/",
-        httpOnly: false,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 0,
-      });
-
-      return res;
-    }
-
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    body = await req.json();
   } catch {
     return NextResponse.json({ error: "Bad Request" }, { status: 400 });
+  }
+
+  const isAdmin = await isAuthorizedAdminRequest(req);
+  if (!isAdmin && !verifyMaintenanceToken(body.secret)) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized. Admin authentication required." },
+      { status: 401 }
+    );
+  }
+
+  try {
+    return await performAction(body.action ?? null, Number(body.duration ?? 60), body.reason);
+  } catch (err) {
+    console.error("[Maintenance] Action failed:", err);
+    return NextResponse.json({ success: false, error: "Không thể cập nhật trạng thái bảo trì" }, { status: 500 });
   }
 }

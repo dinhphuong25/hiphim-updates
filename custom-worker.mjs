@@ -39,6 +39,24 @@ const KV_HOME_WRITE_INTERVAL_MS = 300_000;
 
 let lastKvHomeWriteTs = 0;
 
+// Maintenance flag mirrored to KV by /api/system/maintenance and /api/admin/config
+const MAINTENANCE_KV_KEY = "system:maintenance";
+const MAINTENANCE_MEMO_MS = 30_000;
+let maintenanceMemo = { on: false, ts: 0 };
+
+async function isMaintenanceOn(env) {
+  if (!env?.HIPHIM_KV) return false;
+  const now = Date.now();
+  if (now - maintenanceMemo.ts < MAINTENANCE_MEMO_MS) return maintenanceMemo.on;
+  try {
+    const value = await env.HIPHIM_KV.get(MAINTENANCE_KV_KEY, { cacheTtl: 60 });
+    maintenanceMemo = { on: value === "1", ts: now };
+  } catch {
+    maintenanceMemo = { on: maintenanceMemo.on, ts: now };
+  }
+  return maintenanceMemo.on;
+}
+
 function quantizeWidth(raw) {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return 360;
@@ -235,8 +253,9 @@ async function handleFirstPartyImageOptimize(request, ctx) {
           Accept: "image/*",
         },
       });
-      if (!fallbackRes.ok) {
-        return new Response("Upstream image unavailable", { status: fallbackRes.status });
+      const fallbackType = (fallbackRes.headers.get("content-type") || "").toLowerCase();
+      if (!fallbackRes.ok || !fallbackType.startsWith("image/")) {
+        return new Response("Upstream image unavailable", { status: fallbackRes.ok ? 502 : fallbackRes.status });
       }
       upstreamRes = fallbackRes;
     } catch {
@@ -348,8 +367,18 @@ export default {
       return handleFirstPartyImageOptimize(request, ctx);
     }
 
+    // Never trust a client-supplied maintenance header; set it only from the KV flag
+    const maintenanceOn = await isMaintenanceOn(env);
+    if (maintenanceOn || request.headers.has("x-hiphim-maintenance")) {
+      const headers = new Headers(request.headers);
+      headers.delete("x-hiphim-maintenance");
+      if (maintenanceOn) headers.set("x-hiphim-maintenance", "1");
+      request = new Request(request, { headers });
+    }
+
     // 2. Full-page Edge HTML Cache (caches.default SWR + global HIPHIM_KV cold-PoP fallback)
     if (
+      !maintenanceOn &&
       request.method === "GET" &&
       isCacheablePublicHtmlRoute(url) &&
       !hasBypassOrAuthState(request, url)

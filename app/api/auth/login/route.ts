@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error("Login error:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Đã xảy ra lỗi khi đăng nhập" },
+      { success: false, error: "Đã xảy ra lỗi khi đăng nhập" },
       { status: 500 }
     );
   }

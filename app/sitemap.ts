@@ -36,12 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 1.0,
       },
       {
-        url: `${baseUrl}/search`,
-        lastModified: new Date(),
-        changeFrequency: "weekly",
-        priority: 0.8,
-      },
-      {
         url: `${baseUrl}/new-updates`,
         lastModified: new Date(),
         changeFrequency: "daily",
@@ -79,12 +73,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
     // Movie detail pages — canonical SEO route for each movie
-    const movieRoutes: MetadataRoute.Sitemap = allMovies.map((movie: any) => ({
-      url: `${baseUrl}/phim/${movie.slug}`,
-      lastModified: movie.modified_time ? new Date(movie.modified_time) : new Date(),
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    }));
+    const movieRoutes: MetadataRoute.Sitemap = allMovies.map((movie: any) => {
+      const rawTime = movie.modified?.time || movie.modified_time;
+      const parsed = rawTime ? new Date(rawTime) : null;
+      return {
+        url: `${baseUrl}/phim/${movie.slug}`,
+        lastModified: parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date(),
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+      };
+    });
 
     return [...routes, ...topicRoutes, ...categoryRoutes, ...movieRoutes];
   } catch (error) {

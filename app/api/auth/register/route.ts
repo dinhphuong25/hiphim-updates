@@ -8,6 +8,9 @@ import {
   PENDING_REGISTRATION_COOKIE_NAME,
 } from "@/lib/user-token";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { checkCooldown, setCooldown } from "@/lib/auth-rate-limit";
+
+const REGISTER_COOLDOWN_MS = 60 * 1000;
 
 export async function POST(request: Request) {
   try {
@@ -58,12 +61,22 @@ export async function POST(request: Request) {
       );
     }
 
+    // Throttle OTP emails per address to prevent email bombing / SMTP quota abuse
+    const cooldownKey = `register:${normalizedEmail}`;
+    const cooldown = await checkCooldown(cooldownKey);
+    if (!cooldown.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Vui lòng chờ ${cooldown.waitSeconds} giây trước khi yêu cầu mã OTP mới.` },
+        { status: 429 }
+      );
+    }
+
     // Generate cryptographically secure 6-digit OTP and store only its HMAC hash
     const otp = generateSecureOtp(6);
     const otpHash = await hashOtp(normalizedEmail, otp);
     const passwordHash = await hashPassword(password);
     const displayName = typeof name === "string" && name.trim()
-      ? name.trim().replace(/\s+/g, " ")
+      ? name.trim().replace(/\s+/g, " ").slice(0, 80)
       : normalizedEmail.split("@")[0];
 
     await savePendingRegistrationPersistent(normalizedEmail, passwordHash, displayName, otpHash);
@@ -80,6 +93,8 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    await setCooldown(cooldownKey, REGISTER_COOLDOWN_MS);
 
     const pendingToken = await createPendingRegistrationToken({
       email: normalizedEmail,
@@ -108,7 +123,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("Register error:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Đã xảy ra lỗi khi tạo tài khoản" },
+      { success: false, error: "Đã xảy ra lỗi khi tạo tài khoản" },
       { status: 500 }
     );
   }

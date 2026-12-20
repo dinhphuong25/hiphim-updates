@@ -1,6 +1,8 @@
 import {
   SUPER_ADMIN_EMAIL,
   findUserByEmailPersistent,
+  findUserByIdPersistent,
+  isSuperAdmin,
   verifyPassword,
   hashPassword,
   updateUserPersistent,
@@ -12,30 +14,47 @@ export { createSessionToken, verifySessionToken, ADMIN_COOKIE_NAME } from "./adm
 
 export { SUPER_ADMIN_EMAIL };
 
+export type AdminLevel = "superadmin" | "admin";
+
 /**
- * Checks if incoming request has valid superadmin permissions (either via admin cookie or superadmin user cookie).
+ * Resolves the admin level of the request. The role is re-checked against the
+ * live user record so demoted, locked or deleted accounts lose access immediately.
  */
-export async function isAuthorizedAdminRequest(req: NextRequest): Promise<boolean> {
-  // 1. Check user session cookie from main website for Super Admin / Admin
+export async function getAdminLevel(req: NextRequest): Promise<AdminLevel | null> {
   const userToken = req.cookies.get(USER_COOKIE_NAME)?.value;
   if (userToken) {
-    const userPayload = await verifyUserSessionToken(userToken);
-    if (
-      userPayload?.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
-      userPayload?.role === "superadmin" ||
-      userPayload?.role === "admin"
-    ) {
-      return true;
+    const payload = await verifyUserSessionToken(userToken);
+    if (payload?.userId) {
+      const user = await findUserByIdPersistent(payload.userId).catch(() => null);
+      if (user && !user.isLocked) {
+        if (isSuperAdmin(user)) return "superadmin";
+        if (user.role === "admin") return "admin";
+      }
     }
   }
 
-  // 2. Check admin session cookie
+  // Admin dashboard session (token payload = "<email>:<expiresAt>:<sig>")
   const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (adminToken && (await verifySessionToken(adminToken))) {
-    return true;
+    const username = adminToken.split(":")[0] || "";
+    if (isSuperAdmin(username) || username.toLowerCase() === SUPER_ADMIN_EMAIL.split("@")[0].toLowerCase()) {
+      return "superadmin";
+    }
+    const user = username.includes("@") ? await findUserByEmailPersistent(username).catch(() => null) : null;
+    if (user && !user.isLocked) {
+      if (isSuperAdmin(user)) return "superadmin";
+      if (user.role === "admin") return "admin";
+    }
   }
 
-  return false;
+  return null;
+}
+
+/**
+ * Checks if incoming request has valid admin or superadmin permissions.
+ */
+export async function isAuthorizedAdminRequest(req: NextRequest): Promise<boolean> {
+  return (await getAdminLevel(req)) !== null;
 }
 
 /**

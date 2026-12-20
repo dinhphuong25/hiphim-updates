@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("Change password error:", err);
     return NextResponse.json(
-      { success: false, error: "Lỗi đổi mật khẩu: " + err?.message },
+      { success: false, error: "Lỗi đổi mật khẩu" },
       { status: 500 }
     );
   }

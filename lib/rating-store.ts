@@ -153,12 +153,131 @@ export async function getMovieRating(slug: string): Promise<MovieRatingSummary> 
   };
 }
 
+function buildSummary(slug: string, storedScore: number, storedVotes: number): MovieRatingSummary {
+  const seed = getInitialSeedRating(slug);
+  const totalScore = seed.score * seed.votes + storedScore;
+  const totalVotes = seed.votes + storedVotes;
+  return {
+    slug,
+    averageScore: totalVotes > 0 ? parseFloat((totalScore / totalVotes).toFixed(1)) : seed.score,
+    totalVotes,
+  };
+}
+
+let d1VotesTableEnsured = false;
+let pgVotesTableEnsured = false;
+
+/**
+ * Stores one vote per (slug, voter) and applies the score delta atomically to the
+ * aggregate row, so existing totals are preserved and repeat votes only replace.
+ */
+async function submitRatingToD1(
+  d1: NonNullable<Awaited<ReturnType<typeof getD1Database>>>,
+  slug: string,
+  score: number,
+  voter: string
+): Promise<MovieRatingSummary> {
+  if (!d1VotesTableEnsured) {
+    await d1
+      .prepare(
+        "CREATE TABLE IF NOT EXISTS hiphim_rating_votes (slug TEXT NOT NULL, voter TEXT NOT NULL, score INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (slug, voter))"
+      )
+      .run();
+    d1VotesTableEnsured = true;
+  }
+
+  const prev = await d1
+    .prepare("SELECT score FROM hiphim_rating_votes WHERE slug = ? AND voter = ?")
+    .bind(slug, voter)
+    .first<{ score: number }>();
+  const scoreDelta = score - (prev ? Number(prev.score) : 0);
+  const votesDelta = prev ? 0 : 1;
+  const now = Date.now();
+
+  await d1.batch([
+    d1
+      .prepare(
+        "INSERT INTO hiphim_rating_votes (slug, voter, score, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(slug, voter) DO UPDATE SET score = excluded.score, updated_at = excluded.updated_at"
+      )
+      .bind(slug, voter, score, now),
+    d1
+      .prepare(
+        "INSERT INTO hiphim_ratings (slug, total_score, total_votes, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET total_score = total_score + ?, total_votes = total_votes + ?, updated_at = ?"
+      )
+      .bind(slug, scoreDelta, votesDelta, now, scoreDelta, votesDelta, now),
+  ]);
+
+  const row = await d1
+    .prepare("SELECT total_score, total_votes FROM hiphim_ratings WHERE slug = ?")
+    .bind(slug)
+    .first<{ total_score: number; total_votes: number }>();
+  return buildSummary(slug, Number(row?.total_score ?? scoreDelta), Number(row?.total_votes ?? votesDelta));
+}
+
+async function submitRatingToPostgres(slug: string, score: number, voter: string): Promise<MovieRatingSummary> {
+  const sql = vercelSql!;
+  if (!pgVotesTableEnsured) {
+    await sql`
+      CREATE TABLE IF NOT EXISTS hiphim_rating_votes (
+        slug TEXT NOT NULL,
+        voter TEXT NOT NULL,
+        score INT NOT NULL,
+        updated_at BIGINT NOT NULL,
+        PRIMARY KEY (slug, voter)
+      )
+    `;
+    pgVotesTableEnsured = true;
+  }
+
+  const prevRows = await sql`SELECT score FROM hiphim_rating_votes WHERE slug = ${slug} AND voter = ${voter}`;
+  const prev = prevRows[0] as { score: number } | undefined;
+  const scoreDelta = score - (prev ? Number(prev.score) : 0);
+  const votesDelta = prev ? 0 : 1;
+  const now = Date.now();
+
+  await sql`
+    INSERT INTO hiphim_rating_votes (slug, voter, score, updated_at)
+    VALUES (${slug}, ${voter}, ${score}, ${now})
+    ON CONFLICT (slug, voter) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
+  `;
+  const rows = await sql`
+    INSERT INTO hiphim_ratings (slug, total_score, total_votes, updated_at)
+    VALUES (${slug}, ${scoreDelta}, ${votesDelta}, ${now})
+    ON CONFLICT (slug) DO UPDATE
+    SET total_score = hiphim_ratings.total_score + ${scoreDelta},
+        total_votes = hiphim_ratings.total_votes + ${votesDelta},
+        updated_at = ${now}
+    RETURNING total_score, total_votes
+  `;
+  const row = rows[0] as { total_score: number; total_votes: number } | undefined;
+  return buildSummary(slug, Number(row?.total_score ?? scoreDelta), Number(row?.total_votes ?? votesDelta));
+}
+
 export async function submitMovieRating(
   slug: string,
   score: number,
   userIdOrIp: string
 ): Promise<MovieRatingSummary> {
   const clampedScore = Math.max(1, Math.min(10, Math.round(score)));
+
+  const d1 = await getD1Database();
+  if (d1) {
+    try {
+      return await submitRatingToD1(d1, slug, clampedScore, userIdOrIp);
+    } catch (err) {
+      console.warn("[D1] Failed to save rating to D1:", err);
+    }
+  }
+
+  if ((await ensureRatingsTable()) && vercelSql) {
+    try {
+      return await submitRatingToPostgres(slug, clampedScore, userIdOrIp);
+    } catch (err) {
+      console.error("Failed to save rating to DB:", err);
+    }
+  }
+
+  // Local development fallback (file storage)
   const fileData = readRatingsFromFile();
   if (!fileData[slug]) {
     fileData[slug] = { totalScore: 0, totalVotes: 0, userVotes: {} };
@@ -177,43 +296,5 @@ export async function submitMovieRating(
   movieEntry.userVotes[userIdOrIp] = clampedScore;
 
   writeRatingsToFile(fileData);
-
-  const d1 = await getD1Database();
-  if (d1) {
-    try {
-      await d1
-        .prepare("INSERT OR REPLACE INTO hiphim_ratings (slug, total_score, total_votes, updated_at) VALUES (?, ?, ?, ?)")
-        .bind(slug, movieEntry.totalScore, movieEntry.totalVotes, Date.now())
-        .run();
-    } catch (err) {
-      console.warn("[D1] Failed to save rating to D1:", err);
-    }
-  }
-
-  const hasDb = await ensureRatingsTable();
-  if (hasDb && vercelSql) {
-    try {
-      await vercelSql`
-        INSERT INTO hiphim_ratings (slug, total_score, total_votes, updated_at)
-        VALUES (${slug}, ${movieEntry.totalScore}, ${movieEntry.totalVotes}, ${Date.now()})
-        ON CONFLICT (slug) DO UPDATE
-        SET total_score = ${movieEntry.totalScore},
-            total_votes = ${movieEntry.totalVotes},
-            updated_at = ${Date.now()}
-      `;
-    } catch (err) {
-      console.error("Failed to save rating to DB:", err);
-    }
-  }
-
-  const seed = getInitialSeedRating(slug);
-  const totalScore = (seed.score * seed.votes) + movieEntry.totalScore;
-  const totalVotes = seed.votes + movieEntry.totalVotes;
-  const average = parseFloat((totalScore / totalVotes).toFixed(1));
-
-  return {
-    slug,
-    averageScore: average,
-    totalVotes,
-  };
+  return buildSummary(slug, movieEntry.totalScore, movieEntry.totalVotes);
 }

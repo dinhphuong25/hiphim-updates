@@ -3,7 +3,7 @@ import { verifyAndResetPasswordPersistent } from "@/lib/user-store";
 import { createUserSessionToken, USER_COOKIE_NAME } from "@/lib/user-token";
 import { createSessionToken, ADMIN_COOKIE_NAME } from "@/lib/admin-auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { checkAttemptLockout, clearAttemptLockout, recordFailedAttempt } from "@/lib/auth-rate-limit";
+import { beginAttempt, clearAttemptLockout, lockAttempts } from "@/lib/auth-rate-limit";
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -41,9 +41,9 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.trim().toLowerCase();
     const lockKey = `verify_reset:${normalizedEmail}`;
-    const lockout = await checkAttemptLockout(lockKey);
+    const lockout = await beginAttempt(lockKey, MAX_ATTEMPTS, LOCKOUT_MS);
 
-    if (lockout.locked) {
+    if (!lockout.allowed) {
       return NextResponse.json(
         {
           success: false,
@@ -56,10 +56,11 @@ export async function POST(request: NextRequest) {
     const result = await verifyAndResetPasswordPersistent(normalizedEmail, otp.trim(), newPassword);
 
     if (!result.success || !result.user) {
-      const attempt = await recordFailedAttempt(lockKey, MAX_ATTEMPTS, LOCKOUT_MS);
+      const remaining = lockout.remaining;
+      if (remaining <= 0) await lockAttempts(lockKey, lockout.count, LOCKOUT_MS);
       const errorMsg =
-        attempt.remaining > 0
-          ? `${result.error || "Mã OTP không hợp lệ."} (Còn ${attempt.remaining} lần thử)`
+        remaining > 0
+          ? `${result.error || "Mã OTP không hợp lệ."} (Còn ${remaining} lần thử)`
           : `Bạn đã nhập sai mã OTP quá 5 lần. Tài khoản tạm khóa thử lại trong 15 phút.`;
 
       return NextResponse.json({ success: false, error: errorMsg }, { status: 400 });
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Set user session cookie (1 year duration)
+    // Set user session cookie (matches 30-day token lifetime)
     response.cookies.set({
       name: USER_COOKIE_NAME,
       value: sessionToken,
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 365 * 24 * 60 * 60,
+      maxAge: 30 * 24 * 60 * 60,
     });
 
     // If admin, also issue admin cookie

@@ -834,7 +834,12 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   );
   const exported = await crypto.subtle.exportKey("raw", key);
   const computedHash = Array.from(new Uint8Array(exported)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return computedHash === expectedHash;
+  if (computedHash.length !== expectedHash.length) return false;
+  let diff = 0;
+  for (let i = 0; i < computedHash.length; i++) {
+    diff |= computedHash.charCodeAt(i) ^ expectedHash.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 export function isSuperAdmin(emailOrUser: string | UserProfile | User | null | undefined): boolean {
@@ -1252,6 +1257,7 @@ export async function clearUserWatchingPersistent(userId: string) {
 export async function adminResetPasswordPersistent(userId: string, newPasswordPlain: string) {
   const user = await getPersistentUserForAdmin(userId);
   if (!user) return { success: false, error: "Không tìm thấy người dùng" };
+  if (isSuperAdmin(user)) return { success: false, error: "Không thể đặt lại mật khẩu Super Admin!" };
   if (newPasswordPlain.length < 6) return { success: false, error: "Mật khẩu mới phải có ít nhất 6 ký tự" };
   const updated = await updatePersistentUser(userId, { passwordHash: await hashPassword(newPasswordPlain) });
   return { success: Boolean(updated) };

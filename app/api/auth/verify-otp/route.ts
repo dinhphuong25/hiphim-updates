@@ -6,7 +6,7 @@ import {
   USER_COOKIE_NAME,
   verifyPendingRegistrationToken,
 } from "@/lib/user-token";
-import { checkAttemptLockout, clearAttemptLockout, recordFailedAttempt } from "@/lib/auth-rate-limit";
+import { beginAttempt, clearAttemptLockout, lockAttempts } from "@/lib/auth-rate-limit";
 
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_LOCKOUT_MS = 10 * 60 * 1000;
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
 
     const normalizedEmail = email.trim().toLowerCase();
     const lockKey = `verify_otp:${normalizedEmail}`;
-    const lockout = await checkAttemptLockout(lockKey);
-    if (lockout.locked) {
+    const lockout = await beginAttempt(lockKey, MAX_OTP_ATTEMPTS, OTP_LOCKOUT_MS);
+    if (!lockout.allowed) {
       return NextResponse.json(
         {
           success: false,
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const pendingOverride: PendingRegistration | undefined = pendingToken || undefined;
     const result = await verifyAndCreateUserPersistent(normalizedEmail, otp.trim(), pendingOverride);
     if (result.error || !result.user) {
-      await recordFailedAttempt(lockKey, MAX_OTP_ATTEMPTS, OTP_LOCKOUT_MS);
+      if (lockout.remaining <= 0) await lockAttempts(lockKey, lockout.count, OTP_LOCKOUT_MS);
       return NextResponse.json(
         { success: false, error: result.error || "Mã OTP không hợp lệ" },
         { status: 400 }
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("Verify OTP error:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Đã xảy ra lỗi khi xác thực mã OTP" },
+      { success: false, error: "Đã xảy ra lỗi khi xác thực mã OTP" },
       { status: 500 }
     );
   }
