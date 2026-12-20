@@ -14,18 +14,20 @@ interface Flake {
   glyph: boolean;
 }
 
-const MAX_FLAKES = 70;
+const MAX_FLAKES = 160;
 
 function createFlake(width: number, height: number, startAbove = false): Flake {
-  const glyph = Math.random() < 0.12;
+  // depth 0 = far (small, slow, faint) → 1 = near (big, fast, bright)
+  const depth = Math.random() ** 1.6;
+  const glyph = Math.random() < 0.06;
   return {
     x: Math.random() * width,
     y: startAbove ? -20 - Math.random() * height * 0.2 : Math.random() * height,
-    r: glyph ? 7 + Math.random() * 6 : 1 + Math.random() * 2.2,
-    speed: 0.35 + Math.random() * 0.9,
-    drift: 0.3 + Math.random() * 0.8,
+    r: glyph ? 5 + depth * 5 : 0.7 + depth * 2.8,
+    speed: 0.3 + depth * 1.25,
+    drift: 0.25 + depth * 0.9,
     phase: Math.random() * Math.PI * 2,
-    alpha: 0.35 + Math.random() * 0.5,
+    alpha: glyph ? 0.3 + depth * 0.3 : 0.28 + depth * 0.6,
     glyph,
   };
 }
@@ -65,7 +67,7 @@ export default function ChristmasSnow() {
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const target = Math.min(MAX_FLAKES, Math.round(width / 22));
+      const target = Math.min(MAX_FLAKES, Math.round(width / 9));
       if (flakes.length > target) flakes = flakes.slice(0, target);
       while (flakes.length < target) flakes.push(createFlake(width, height));
     };
