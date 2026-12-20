@@ -1,0 +1,186 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  devIndicators: false,
+  productionBrowserSourceMaps: false,
+  compiler: {
+    removeConsole: process.env.NODE_ENV === "production",
+  },
+
+  images: {
+    unoptimized: true,
+    deviceSizes: [360, 480, 640, 768, 1024, 1280, 1440, 1920],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    remotePatterns: [
+      { protocol: "https", hostname: "phimimg.com", pathname: "/**" },
+      { protocol: "https", hostname: "*.phimimg.com", pathname: "/**" },
+      { protocol: "https", hostname: "img.ophim.live", pathname: "/**" },
+      { protocol: "https", hostname: "*.ophim.live", pathname: "/**" },
+      { protocol: "https", hostname: "img.ophim1.com", pathname: "/**" },
+      { protocol: "https", hostname: "img.ophim.cc", pathname: "/**" },
+      { protocol: "https", hostname: "*.ophim.cc", pathname: "/**" },
+      { protocol: "https", hostname: "img.ophim5.com", pathname: "/**" },
+      { protocol: "https", hostname: "*.phimapi.com", pathname: "/**" },
+      { protocol: "https", hostname: "img.phimapi.com", pathname: "/**" },
+      { protocol: "https", hostname: "phim.nguonc.com", pathname: "/**" },
+      { protocol: "https", hostname: "*.nguonc.com", pathname: "/**" },
+    ],
+    formats: ["image/avif", "image/webp"],
+    qualities: [50, 70, 75, 80, 85],
+    minimumCacheTTL: 31536000,
+    dangerouslyAllowSVG: false,
+    contentDispositionType: "attachment",
+    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+  },
+
+  compress: true,
+  poweredByHeader: false,
+  reactStrictMode: true,
+  typescript: {
+    ignoreBuildErrors: false,
+  },
+
+  experimental: {
+    optimizePackageImports: [
+      "lucide-react",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-select",
+      "@radix-ui/react-slider",
+      "@radix-ui/react-tooltip",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-tabs",
+      "clsx",
+      "tailwind-merge",
+      "sonner",
+      "date-fns",
+    ],
+    staticGenerationRetryCount: 1,
+    staleTimes: {
+      dynamic: 300,
+      static: 1800,
+    },
+  },
+
+  turbopack: {},
+
+  async headers() {
+    return [
+      {
+        source: "/(favicon.*|icon.*|apple-icon.*|manifest.json|robots.txt|sitemap.xml)",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+          { key: "CDN-Cache-Control", value: "public, max-age=604800" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=604800" },
+        ],
+      },
+      {
+        source: "/images/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=604800" },
+        ],
+      },
+      {
+        source: "/api/admin/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store, no-cache, must-revalidate, private, max-age=0" }],
+      },
+      {
+        source: "/api/auth/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store, no-cache, must-revalidate, private, max-age=0" }],
+      },
+      {
+        source: "/api/announcement",
+        headers: [
+          { key: "Cache-Control", value: "public, s-maxage=600, max-age=300, stale-while-revalidate=3600" },
+          { key: "CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
+        ],
+      },
+      {
+        source: "/api/system/maintenance",
+        headers: [
+          { key: "Cache-Control", value: "public, s-maxage=600, max-age=60, stale-while-revalidate=3600" },
+          { key: "CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
+        ],
+      },
+      {
+        source: "/api/rating",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" },
+          { key: "CDN-Cache-Control", value: "public, max-age=86400" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=86400" },
+        ],
+      },
+      {
+        source: "/api/og",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000" },
+          { key: "CDN-Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" },
+        ],
+      },
+      {
+        source: "/:path(bang-xep-hang|new-updates|recently|favorites)",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=180, s-maxage=1800, stale-while-revalidate=86400" },
+          { key: "CDN-Cache-Control", value: "public, max-age=1800, stale-while-revalidate=86400" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=1800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
+        source: "/phim/:slug*",
+        headers: [
+          { key: "CDN-Cache-Control", value: "public, max-age=1800, stale-while-revalidate=86400" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=1800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
+        source: "/api/cron/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store, no-cache, must-revalidate, private, max-age=0" }],
+      },
+      {
+        source: "/api/phim",
+        headers: [{ key: "Cache-Control", value: "public, s-maxage=1800, max-age=300, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/api/phim/:path*",
+        headers: [{ key: "Cache-Control", value: "public, s-maxage=1800, max-age=300, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-XSS-Protection", value: "1; mode=block" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=(), display-capture=()",
+          },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://player.phimapi.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https: wss: blob:; frame-src 'self' https:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self';",
+          },
+          { key: "Accept-CH", value: "DPR, Viewport-Width, Width" },
+        ],
+      },
+    ];
+  },
+
+  async redirects() {
+    return [
+      { source: "/home", destination: "/", permanent: true },
+      { source: "/yeu-thich", destination: "/favorites", permanent: true },
+      { source: "/app", destination: "/tai-app", permanent: false },
+      { source: "/download", destination: "/tai-app", permanent: false },
+    ];
+  },
+};
+
+export default nextConfig;

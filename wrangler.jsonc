@@ -1,0 +1,55 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "hiphim-updates",
+	"main": "custom-worker.mjs",
+	"compatibility_date": "2026-12-04",
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"version_metadata": {
+		"binding": "CF_VERSION_METADATA"
+	},
+	"kv_namespaces": [
+		{
+			"binding": "HIPHIM_KV",
+			"id": "c9422d097669450499c94f561e58da14"
+		}
+	],
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"routes": [
+		{
+			"pattern": "hiphim.one",
+			"custom_domain": true
+		}
+	],
+	"workers_dev": true,
+	"preview_urls": true,
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"d1_databases": [
+		{
+			"binding": "HIPHIM_DB",
+			"database_name": "hiphim-users",
+			"database_id": "084c7ac4-eca8-4c6d-92db-f176b86a4268"
+		}
+	],
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "hiphim-updates"
+		}
+	],
+	"vars": {
+		"EMAIL_FROM": "Hi Phim <notification@hiphim.one>",
+		"NEXT_PUBLIC_APP_URL": "https://hiphim.one",
+		"GMAIL_USER": "notification.hiphim@gmail.com"
+	}
+}

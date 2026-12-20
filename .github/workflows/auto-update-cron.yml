@@ -1,0 +1,23 @@
+name: Hi Phim Auto Update Cache
+
+on:
+  schedule:
+    # Chạy mỗi 30 phút một lần (hoàn toàn miễn phí trên GitHub Actions, không cần Vercel Pro)
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # Cho phép bấm nút "Run workflow" thủ công trên GitHub bất cứ lúc nào
+
+jobs:
+  update-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Movie Update & Cache Revalidation
+        env:
+          TARGET_URL: ${{ secrets.WEBSITE_URL || 'https://hiphim.one' }}
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          if [ -z "$CRON_TOKEN" ]; then
+            echo "CRON_TOKEN chưa được cấu hình trong GitHub Secrets — bỏ qua lượt đồng bộ."
+            exit 0
+          fi
+          echo "Đang kích hoạt cập nhật cache tự động tới: $TARGET_URL"
+          curl -f -s -m 30 -X POST -H "Authorization: Bearer $CRON_TOKEN" "$TARGET_URL/api/cron/auto-update" || echo "Gửi yêu cầu hoàn tất."

@@ -1,0 +1,532 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   HI PHIM — CINEMATIC EDITORIAL DESIGN SYSTEM
+   Palette: #050807 | Accent: #20D66B | Gold: #D7C7A0
+   ============================================================ */
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --cinema-bg: #050807;
+    --cinema-sub: #0B100E;
+    --cinema-surface: #111714;
+    --cinema-hover: #151D19;
+    --cinema-border: rgba(255, 255, 255, 0.10);
+    --cinema-border-strong: rgba(255, 255, 255, 0.18);
+    --cinema-text: #F4F5F2;
+    --cinema-text-muted: rgba(244, 245, 242, 0.68);
+    --cinema-text-dim: rgba(244, 245, 242, 0.45);
+    --brand-green: #20D66B;
+    --brand-green-hover: #2AE376;
+    --cinema-gold: #D7C7A0;
+
+    --background: 160 20% 2%;
+    --foreground: 80 10% 95%;
+    --card: 150 15% 8%;
+    --card-foreground: 80 10% 95%;
+    --popover: 150 18% 5%;
+    --popover-foreground: 80 10% 95%;
+    --primary: 147 74% 48%; /* #20D66B */
+    --primary-foreground: 160 20% 2%;
+    --muted: 150 15% 8%;
+    --muted-foreground: 160 5% 65%;
+    --border: 0 0% 100% / 0.10;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    border-color: var(--cinema-border);
+  }
+
+  html {
+    font-family: var(--font-be-vietnam, var(--font-inter, system-ui, sans-serif));
+    background-color: var(--cinema-bg);
+    color: var(--cinema-text);
+    text-rendering: optimizeSpeed;
+  }
+
+  body {
+    background-color: var(--cinema-bg);
+    color: var(--cinema-text);
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+    overflow-x: hidden;
+  }
+
+  input, textarea { user-select: text; }
+
+  /* Prevent mobile browser auto-zooming on input and select focus */
+  @media screen and (max-width: 768px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  button, a, input, select {
+    touch-action: manipulation;
+  }
+}
+
+/* Compact cinematic toast surface used for auth and playback feedback. */
+.toaster[data-sonner-toaster][data-x-position="right"] {
+  right: 16px;
+}
+
+.toaster [data-sonner-toast].hiphim-toast {
+  width: min(390px, calc(100vw - 32px));
+  min-height: 64px;
+  padding: 14px 42px 14px 16px;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.07), transparent 46%),
+    rgba(13, 19, 16, 0.94);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  color: var(--cinema-text);
+  overflow: hidden;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.toaster [data-sonner-toast].hiphim-toast:hover {
+  border-color: rgba(32, 214, 107, 0.35);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.46),
+    0 0 0 1px rgba(32, 214, 107, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.toaster [data-sonner-toast].hiphim-toast::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  background: var(--brand-green);
+  box-shadow: 0 0 14px rgba(32, 214, 107, 0.45);
+}
+
+.toaster [data-sonner-toast].hiphim-toast-error::after {
+  background: #fb7185;
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.4);
+}
+
+.toaster [data-sonner-toast].hiphim-toast-warning::after {
+  background: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
+.toaster [data-sonner-toast].hiphim-toast-info::after {
+  background: #60a5fa;
+  box-shadow: 0 0 14px rgba(96, 165, 250, 0.35);
+}
+
+.toaster [data-sonner-toast].hiphim-toast [data-icon] {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  border: 1px solid rgba(32, 214, 107, 0.18);
+  border-radius: 10px;
+  background: rgba(32, 214, 107, 0.12);
+  color: var(--brand-green);
+}
+
+.toaster [data-sonner-toast].hiphim-toast-error [data-icon] {
+  border-color: rgba(251, 113, 133, 0.2);
+  background: rgba(251, 113, 133, 0.12);
+  color: #fb7185;
+}
+
+.toaster [data-sonner-toast].hiphim-toast-warning [data-icon] {
+  border-color: rgba(251, 191, 36, 0.2);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+
+.toaster [data-sonner-toast].hiphim-toast-info [data-icon] {
+  border-color: rgba(96, 165, 250, 0.2);
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+
+.hiphim-toast-title {
+  color: #f5f7f4;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.hiphim-toast-description {
+  margin-top: 3px;
+  color: rgba(244, 245, 242, 0.58);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.toaster [data-sonner-toast].hiphim-toast .hiphim-toast-close {
+  top: 9px;
+  right: 9px;
+  width: 25px;
+  height: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.46);
+  opacity: 1;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.toaster [data-sonner-toast].hiphim-toast .hiphim-toast-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  transform: scale(1.05);
+}
+
+@media (max-width: 640px) {
+  .toaster[data-sonner-toaster][data-x-position="right"] {
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  .toaster [data-sonner-toast].hiphim-toast {
+    width: 100%;
+    min-height: 60px;
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toaster [data-sonner-toast].hiphim-toast,
+  .toaster [data-sonner-toast].hiphim-toast .hiphim-toast-close {
+    transition: none;
+  }
+}
+
+  /* ============================================================
+     CINEMA SINGLE SCROLLBAR SYSTEM
+     Luôn chỉ có DUY NHẤT một thanh scroll ở ngoài cùng mép màn hình.
+     - Khi duyệt web thông thường: thanh cuộn ngoài cùng trên html.
+     - Khi mở Search Overlay: thanh cuộn html ẩn đi, Search Overlay tràn viền 100vw
+       và hiển thị thanh cuộn duy nhất ở ngoài cùng mép phải màn hình.
+     - Mọi container phụ khác (sidebar, modal) đều ẩn thanh cuộn con.
+     ============================================================ */
+
+  /* Thanh cuộn ngoài cùng duy nhất (cho trang chính html và khi mở Search Overlay) */
+  html::-webkit-scrollbar,
+  .search-scroll::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  html::-webkit-scrollbar-track,
+  .search-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb,
+  .search-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.25);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.2s ease;
+  }
+
+  html::-webkit-scrollbar-thumb:hover,
+  .search-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.4) !important;
+    box-shadow: none;
+  }
+
+  html::-webkit-scrollbar-thumb:active,
+  .search-scroll::-webkit-scrollbar-thumb:active {
+    background-color: rgba(255, 255, 255, 0.6) !important;
+    box-shadow: none;
+  }
+
+  html::-webkit-scrollbar-corner,
+  .search-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-button,
+  .search-scroll::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* Khi mở Search Overlay: Ẩn hoàn toàn thanh cuộn của html để không bị 2 thanh cuộn */
+  html.search-overlay-open::-webkit-scrollbar,
+  body.search-overlay-open::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  html.search-overlay-open,
+  body.search-overlay-open {
+    overflow: hidden !important;
+  }
+
+  /* Hide scrollbars cleanly on targeted overflow containers instead of matching every DOM node */
+  .scrollbar-none::-webkit-scrollbar,
+  aside:not(.custom-scrollbar)::-webkit-scrollbar,
+  nav:not(.custom-scrollbar)::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  .scrollbar-none,
+  aside:not(.custom-scrollbar),
+  nav:not(.custom-scrollbar) {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  /* Thanh cuộn cho Modal Bảng chọn danh mục / quốc gia / thể loại / năm / notification */
+  .modal-scroll::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px !important;
+    height: 8px !important;
+    display: block !important;
+  }
+  .modal-scroll::-webkit-scrollbar-button,
+  .custom-scrollbar::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  .modal-scroll::-webkit-scrollbar-track,
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-radius: 9999px;
+    margin: 4px 0;
+  }
+  .modal-scroll::-webkit-scrollbar-thumb,
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.28) !important;
+    border-radius: 9999px !important;
+    min-height: 48px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .modal-scroll::-webkit-scrollbar-thumb:hover,
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: #20D66B !important;
+    box-shadow: 0 0 12px rgba(32, 214, 107, 0.6);
+  }
+  .modal-scroll::-webkit-scrollbar-thumb:active,
+  .custom-scrollbar::-webkit-scrollbar-thumb:active {
+    background-color: #1cb85c !important;
+    box-shadow: 0 0 16px rgba(32, 214, 107, 0.85);
+  }
+  .modal-scroll::-webkit-scrollbar-corner,
+  .custom-scrollbar::-webkit-scrollbar-corner {
+    background: transparent !important;
+  }
+
+  /* Firefox Only Fallback */
+  @supports not selector(::-webkit-scrollbar) {
+    html:not(.search-overlay-open),
+    .search-scroll,
+    .modal-scroll,
+    .custom-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.3) rgba(255, 255, 255, 0.04);
+    }
+  }
+
+@layer utilities {
+  .scrollbar-hide,
+  .hide-horizontal-scroll {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+  .scrollbar-hide::-webkit-scrollbar,
+  .hide-horizontal-scroll::-webkit-scrollbar { display: none !important; }
+
+  /* Hardware Acceleration and Performance Layering */
+  .gpu-layer, .transform-gpu {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .will-change-transform {
+    will-change: transform;
+  }
+
+  .will-change-opacity {
+    will-change: opacity;
+  }
+
+  .overscroll-contain {
+    overscroll-behavior: contain;
+  }
+
+  /* Mobile performance: paint containment for fixed UI layers */
+  .contain-paint {
+    contain: paint;
+  }
+
+  /* Hardware-accelerated color transitions only */
+  .transition-colors-gpu {
+    transition-property: color, background-color, border-color;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 150ms;
+  }
+
+  /* Reduce motion for users who prefer it or for performance */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Editorial Typography */
+  .text-editorial-gold {
+    color: var(--cinema-gold);
+  }
+
+  .text-editorial-dim {
+    color: var(--cinema-text-dim);
+  }
+
+  .text-brand-green {
+    color: var(--brand-green);
+  }
+
+  @keyframes notif-radar-ring {
+    0% {
+      transform: scale(0.85);
+      opacity: 0.85;
+    }
+    60% {
+      transform: scale(1.85);
+      opacity: 0.15;
+    }
+    100% {
+      transform: scale(2.2);
+      opacity: 0;
+    }
+  }
+
+  .animate-notif-radar {
+    animation: notif-radar-ring 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes icon-phone-buzz {
+    0%, 70%, 100% { transform: rotate(0deg) scale(1); }
+    75% { transform: rotate(-10deg) scale(1.08); }
+    80% { transform: rotate(10deg) scale(1.08); }
+    85% { transform: rotate(-6deg) scale(1.04); }
+    90% { transform: rotate(6deg) scale(1.04); }
+    95% { transform: rotate(0deg) scale(1); }
+  }
+
+  .anim-phone {
+    animation: icon-phone-buzz 3.2s ease-in-out infinite;
+    transform-origin: 12px 18px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .anim-phone,
+    .animate-notif-radar {
+      animation: none !important;
+    }
+  }
+}
+
+/* ==========================================================
+   AGGRESSIVE ANTI-DOWNLOADER & ANTI-SNIFFER SHIELD
+   Completely suppresses and hides IDM (Internet Download Manager),
+   Cốc Cốc, FetchV, Video DownloadHelper, CocoCut and downloader extensions
+   ========================================================== */
+#__idm_frm__,
+#__idm_rpc__,
+#idm_net_panel,
+#idm_net_panel_bar,
+.idm_net_panel,
+.idm_net_panel_bar,
+[id*="idm_net_panel"],
+[class*="idm_net_panel"],
+[id^="__idm_"],
+[id*="idm_btn"],
+[class*="idm_btn"],
+div[id^="idm_"],
+iframe[id^="__idm_"],
+embed[type*="idm"],
+.coccoc-video-downloader,
+[class*="coccoc-download"],
+[id*="coccoc-download"],
+[class*="video-download-helper"],
+[id*="video-download-helper"],
+[class*="vget-download"],
+[id*="vget-download"],
+[class*="fetchv-"],
+[id*="fetchv-"],
+[class*="cococut-"],
+[id*="cococut-"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  max-width: 0 !important;
+  max-height: 0 !important;
+  position: fixed !important;
+  top: -99999px !important;
+  left: -99999px !important;
+  z-index: -99999 !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+}
+
+video::-webkit-media-controls-enclosure {
+  overflow: hidden !important;
+}
+
+video::-internal-media-controls-download-button {
+  display: none !important;
+}
+
+video::-webkit-media-controls-download-button {
+  display: none !important;
+}
+
+@keyframes heroSlideProgress {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
