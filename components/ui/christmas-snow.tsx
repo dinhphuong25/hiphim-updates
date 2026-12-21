@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { isChristmasSeason } from "@/lib/christmas";
 
 interface Flake {
@@ -37,6 +38,7 @@ function createFlake(width: number, height: number, startAbove = false): Flake {
  * Non-interactive, honours prefers-reduced-motion and pauses in background tabs.
  */
 export default function ChristmasSnow() {
+  const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [enabled] = useState(
     () =>
@@ -44,9 +46,10 @@ export default function ChristmasSnow() {
       isChristmasSeason() &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
+  const active = enabled && !pathname?.startsWith("/watch");
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!active) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -120,9 +123,9 @@ export default function ChristmasSnow() {
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [enabled]);
+  }, [active]);
 
-  if (!enabled) return null;
+  if (!active) return null;
 
   return (
     <canvas
