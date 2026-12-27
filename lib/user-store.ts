@@ -807,6 +807,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  if (!storedHash || typeof storedHash !== "string") return false;
   const parts = storedHash.split(":");
   if (parts.length !== 2) return false;
   const [saltHex, expectedHash] = parts;
