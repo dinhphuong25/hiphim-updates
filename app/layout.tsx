@@ -10,6 +10,7 @@ import DeferredGlobalUI from "@/components/layout/deferred-global-ui";
 import { UserAuthProvider } from "@/context/user-auth-context";
 import { NavigationTabProvider } from "@/context/navigation-tab-context";
 import { CHRISTMAS_INIT_SCRIPT } from "@/lib/christmas";
+import { Analytics } from "@vercel/analytics/next";
 
 // Be Vietnam Pro — font hỗ trợ tiếng Việt tốt nhất, sans-serif hiện đại
 const beVietnam = Be_Vietnam_Pro({
@@ -220,6 +221,7 @@ export default function RootLayout({
           </LoadingProvider>
           <DeferredGlobalUI initialAnnouncement={siteConfig.announcement} />
         </UserAuthProvider>
+        <Analytics />
       </body>
     </html>
   );
