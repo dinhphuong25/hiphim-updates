@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   X,
   Home,
@@ -14,8 +15,8 @@ import {
   Layers,
   Globe,
   Calendar,
-  ChevronRight,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { instantMovieStore } from "@/lib/instant-movie-store";
 
 interface MobileExploreSheetProps {
@@ -28,29 +29,146 @@ interface MobileExploreSheetProps {
   countriesCount?: number;
 }
 
-interface MenuItem {
+interface ExploreCard {
   id: string;
   label: string;
   href?: string;
   action?: "categories" | "countries" | "years";
+  solidBg: string;
+  bgClass: string;
+  borderClass: string;
+  iconBox: string;
+  iconColor: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  image: string;
   typeList?: string;
 }
 
-const PRIMARY_ITEMS: MenuItem[] = [
-  { id: "home", label: "Trang Chủ", href: "/", icon: Home },
-  { id: "phim-chieu-rap", label: "Chiếu Rạp", href: "/?typeList=phim-chieu-rap", typeList: "phim-chieu-rap", icon: Clapperboard },
-  { id: "phim-bo", label: "Phim Bộ", href: "/?typeList=phim-bo", typeList: "phim-bo", icon: Tv },
-  { id: "phim-le", label: "Phim Lẻ", href: "/?typeList=phim-le", typeList: "phim-le", icon: Film },
-  { id: "hoat-hinh", label: "Hoạt Hình", href: "/?typeList=hoat-hinh", typeList: "hoat-hinh", icon: Cat },
-  { id: "new-updates", label: "Mới Cập Nhật", href: "/new-updates", icon: RefreshCw },
-];
-
-const BROWSE_ITEMS: MenuItem[] = [
-  { id: "bang-xep-hang", label: "Bảng Xếp Hạng", href: "/bang-xep-hang", icon: Trophy },
-  { id: "categories", label: "Thể Loại", action: "categories", icon: Layers },
-  { id: "countries", label: "Quốc Gia", action: "countries", icon: Globe },
-  { id: "years", label: "Năm Phát Hành", action: "years", icon: Calendar },
+const CARDS: ExploreCard[] = [
+  {
+    id: "home",
+    label: "Trang Chủ",
+    href: "/",
+    solidBg: "#072417",
+    bgClass: "bg-[#072417]",
+    borderClass: "border-emerald-500/35 hover:border-emerald-400/70",
+    iconBox: "bg-emerald-500/15 border-emerald-500/30",
+    iconColor: "text-emerald-400",
+    icon: Home,
+    image: "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "phim-chieu-rap",
+    label: "Chiếu Rạp",
+    href: "/?typeList=phim-chieu-rap",
+    typeList: "phim-chieu-rap",
+    solidBg: "#2c0b11",
+    bgClass: "bg-[#2c0b11]",
+    borderClass: "border-rose-500/35 hover:border-rose-400/70",
+    iconBox: "bg-rose-500/15 border-rose-500/30",
+    iconColor: "text-rose-400",
+    icon: Clapperboard,
+    image: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "phim-bo",
+    label: "Phim Bộ",
+    href: "/?typeList=phim-bo",
+    typeList: "phim-bo",
+    solidBg: "#0b1c36",
+    bgClass: "bg-[#0b1c36]",
+    borderClass: "border-sky-500/35 hover:border-sky-400/70",
+    iconBox: "bg-sky-500/15 border-sky-500/30",
+    iconColor: "text-sky-400",
+    icon: Tv,
+    image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "phim-le",
+    label: "Phim Lẻ",
+    href: "/?typeList=phim-le",
+    typeList: "phim-le",
+    solidBg: "#082619",
+    bgClass: "bg-[#082619]",
+    borderClass: "border-emerald-500/35 hover:border-emerald-400/70",
+    iconBox: "bg-emerald-500/15 border-emerald-500/30",
+    iconColor: "text-emerald-400",
+    icon: Film,
+    image: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "hoat-hinh",
+    label: "Hoạt Hình",
+    href: "/?typeList=hoat-hinh",
+    typeList: "hoat-hinh",
+    solidBg: "#2c1806",
+    bgClass: "bg-[#2c1806]",
+    borderClass: "border-amber-500/35 hover:border-amber-400/70",
+    iconBox: "bg-amber-500/15 border-amber-500/30",
+    iconColor: "text-amber-400",
+    icon: Cat,
+    image: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "new-updates",
+    label: "Mới Cập Nhật",
+    href: "/new-updates",
+    solidBg: "#082424",
+    bgClass: "bg-[#082424]",
+    borderClass: "border-teal-500/35 hover:border-teal-400/70",
+    iconBox: "bg-teal-500/15 border-teal-500/30",
+    iconColor: "text-teal-400",
+    icon: RefreshCw,
+    image: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "bang-xep-hang",
+    label: "Bảng Xếp Hạng",
+    href: "/bang-xep-hang",
+    solidBg: "#240b38",
+    bgClass: "bg-[#240b38]",
+    borderClass: "border-purple-500/35 hover:border-purple-400/70",
+    iconBox: "bg-purple-500/15 border-purple-500/30",
+    iconColor: "text-purple-400",
+    icon: Trophy,
+    image: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "categories",
+    label: "Thể Loại",
+    action: "categories",
+    solidBg: "#2b1208",
+    bgClass: "bg-[#2b1208]",
+    borderClass: "border-orange-500/35 hover:border-orange-400/70",
+    iconBox: "bg-orange-500/15 border-orange-500/30",
+    iconColor: "text-orange-400",
+    icon: Layers,
+    image: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "countries",
+    label: "Quốc Gia",
+    action: "countries",
+    solidBg: "#0c163b",
+    bgClass: "bg-[#0c163b]",
+    borderClass: "border-indigo-500/35 hover:border-indigo-400/70",
+    iconBox: "bg-indigo-500/15 border-indigo-500/30",
+    iconColor: "text-indigo-400",
+    icon: Globe,
+    image: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=400&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "years",
+    label: "Năm Phát Hành",
+    action: "years",
+    solidBg: "#26150b",
+    bgClass: "bg-[#26150b]",
+    borderClass: "border-amber-600/35 hover:border-amber-500/70",
+    iconBox: "bg-amber-600/15 border-amber-600/30",
+    iconColor: "text-amber-400",
+    icon: Calendar,
+    image: "https://images.unsplash.com/photo-1501139083538-0139583c060f?w=400&auto=format&fit=crop&q=80",
+  },
 ];
 
 export default function MobileExploreSheet({
@@ -91,60 +209,6 @@ export default function MobileExploreSheet({
     setTouchStartY(null);
   };
 
-  const renderTile = (item: MenuItem) => {
-    const inner = (
-      <div className="flex items-center justify-between h-[50px] px-2.5 rounded-2xl bg-[var(--midnight-elevated)]/75 hover:bg-[#1D2B46] border border-[var(--midnight-border)] hover:border-brand-green/45 active:scale-[0.97] transition-all duration-150 group cursor-pointer">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-brand-green/12 border border-brand-green/25 flex items-center justify-center shrink-0 group-hover:bg-brand-green/20 transition-colors">
-            <item.icon className="w-3.5 h-3.5 text-brand-green" strokeWidth={2} />
-          </div>
-          <span className="text-[12.5px] sm:text-[13px] font-bold text-white/95 group-hover:text-white truncate">
-            {item.label}
-          </span>
-        </div>
-        {item.action && (
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400/70 group-hover:text-brand-green shrink-0" />
-        )}
-      </div>
-    );
-
-    if (item.action) {
-      return (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => {
-            onClose();
-            if (item.action === "categories") onOpenCategories();
-            if (item.action === "countries") onOpenCountries();
-            if (item.action === "years") onOpenYears();
-          }}
-          className="w-full text-left"
-        >
-          {inner}
-        </button>
-      );
-    }
-
-    return (
-      <Link
-        key={item.id}
-        href={item.href || "/"}
-        scroll={false}
-        onClick={onClose}
-        onTouchStart={() => {
-          if (item.typeList) instantMovieStore.prefetch(item.typeList);
-        }}
-        onMouseEnter={() => {
-          if (item.typeList) instantMovieStore.prefetch(item.typeList);
-        }}
-        className="w-full"
-      >
-        {inner}
-      </Link>
-    );
-  };
-
   return (
     <div
       className="lg:hidden fixed inset-0 z-[150] flex items-end justify-center select-none animate-in fade-in duration-200"
@@ -160,9 +224,9 @@ export default function MobileExploreSheet({
         aria-modal="true"
         aria-label="Menu danh mục"
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-h-[88dvh] flex flex-col bg-[var(--midnight-surface)]/95 backdrop-blur-xl border-t border-[var(--midnight-border)] rounded-t-[26px] shadow-[0_-16px_56px_rgba(0,0,0,0.9)] overflow-hidden animate-in slide-in-from-bottom duration-250 ease-out"
+        className="relative z-10 w-full max-h-[90dvh] sm:max-h-[85vh] flex flex-col bg-[var(--midnight-surface)]/95 backdrop-blur-xl border-t border-[var(--midnight-border)] rounded-t-[28px] shadow-[0_-16px_56px_rgba(0,0,0,0.92)] overflow-hidden animate-in slide-in-from-bottom duration-250 ease-out"
       >
-        {/* Top bar: swipe handle + Close button ("Đóng") */}
+        {/* Top Bar: Swipe handle + Close button ("Đóng"), no "Khám Phá" heading */}
         <div
           className="relative flex items-center justify-end px-4 pt-3 pb-2.5 border-b border-[var(--midnight-border)] shrink-0"
           onTouchStart={handleTouchStart}
@@ -186,19 +250,99 @@ export default function MobileExploreSheet({
           </button>
         </div>
 
-        {/* Scrollable Menu Grid */}
+        {/* Scrollable Cards Grid */}
         <div
           ref={scrollRef}
-          className="relative z-10 flex-1 overflow-y-auto modal-scroll custom-scrollbar overscroll-contain p-3.5 sm:p-4 space-y-4"
+          className="relative z-10 flex-1 overflow-y-auto modal-scroll custom-scrollbar overscroll-contain p-3 sm:p-4 pb-2"
         >
-          <div className="grid grid-cols-2 gap-2.5">{PRIMARY_ITEMS.map(renderTile)}</div>
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            {CARDS.map((card) => {
+              const cardContent = (
+                <div
+                  className={cn(
+                    "relative overflow-hidden rounded-2xl border h-[64px] sm:h-[68px] flex items-center px-2.5 sm:px-3 group active:scale-[0.97] transition-all duration-200 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_18px_rgba(0,0,0,0.45)] select-none",
+                    card.bgClass,
+                    card.borderClass
+                  )}
+                >
+                  {/* Right Side Fading Artwork */}
+                  <div className="absolute right-0 top-0 bottom-0 w-[56%] pointer-events-none select-none overflow-hidden">
+                    <Image
+                      src={card.image}
+                      alt=""
+                      fill
+                      unoptimized
+                      className="object-cover object-center group-hover:scale-108 transition-transform duration-500"
+                      sizes="200px"
+                    />
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background: `linear-gradient(to right, ${card.solidBg} 0%, ${card.solidBg}eb 20%, ${card.solidBg}50 58%, transparent 95%)`,
+                      }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20 pointer-events-none" />
+                  </div>
 
-          <div className="border-t border-[var(--midnight-border)] pt-3.5">
-            <div className="grid grid-cols-2 gap-2.5">{BROWSE_ITEMS.map(renderTile)}</div>
+                  {/* Left Side Content: Icon + Crisp Title */}
+                  <div className="relative z-10 flex items-center gap-2 min-w-0 select-none">
+                    <div
+                      className={cn(
+                        "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border backdrop-blur-sm transition-transform duration-200 group-hover:scale-105",
+                        card.iconBox
+                      )}
+                    >
+                      <card.icon className={cn("w-4 h-4", card.iconColor)} strokeWidth={2} />
+                    </div>
+
+                    <span className="font-bold text-[12.5px] sm:text-[14px] text-white tracking-tight leading-tight drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] group-hover:text-brand-green transition-colors">
+                      {card.label}
+                    </span>
+                  </div>
+                </div>
+              );
+
+              if (card.action) {
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      if (card.action === "categories") onOpenCategories();
+                      if (card.action === "countries") onOpenCountries();
+                      if (card.action === "years") onOpenYears();
+                    }}
+                    className="w-full text-left"
+                  >
+                    {cardContent}
+                  </button>
+                );
+              }
+
+              return (
+                <Link
+                  key={card.id}
+                  href={card.href || "/"}
+                  scroll={false}
+                  onClick={onClose}
+                  onTouchStart={() => {
+                    if (card.typeList) instantMovieStore.prefetch(card.typeList);
+                  }}
+                  onMouseEnter={() => {
+                    if (card.typeList) instantMovieStore.prefetch(card.typeList);
+                  }}
+                  className="w-full"
+                >
+                  {cardContent}
+                </Link>
+              );
+            })}
           </div>
 
-          <div className="pt-1 pb-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-center">
-            <span className="text-[11.5px] font-medium text-slate-400/70 tracking-wide">
+          {/* Bottom swipe hint */}
+          <div className="mt-3 pt-3 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-[var(--midnight-border)] flex items-center justify-center shrink-0">
+            <span className="text-[12px] font-medium text-slate-400/70 tracking-wide select-none">
               Kéo xuống để đóng
             </span>
           </div>
