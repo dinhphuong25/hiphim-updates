@@ -1449,27 +1449,27 @@ export default function VideoPlayer({
           maxBufferHole: 1.0,
           highBufferWatchdogPeriod: 10,
           nudgeOffset: 0.15,
-          nudgeMaxRetry: 8,
-          
+          nudgeMaxRetry: 12,
+
           startLevel: -1,
           capLevelToPlayerSize: true,
           testBandwidth: true,
-          
+
           abrEwmaDefaultEstimate: isMobile ? 1_500_000 : 2_500_000,
           abrBandWidthFactor: 0.9,
           abrBandWidthUpFactor: 0.8,
-          
-          manifestLoadingMaxRetry: 3,
-          manifestLoadingRetryDelay: 500,
-          levelLoadingMaxRetry: 3,
-          levelLoadingRetryDelay: 500,
-          fragLoadingMaxRetry: 5,
-          fragLoadingRetryDelay: 300,
-          fragLoadingMaxRetryTimeout: 15_000,
-          
-          manifestLoadingTimeOut: 10_000,
-          levelLoadingTimeOut: 10_000,
-          fragLoadingTimeOut: 8_000,
+
+          manifestLoadingMaxRetry: 5,
+          manifestLoadingRetryDelay: 600,
+          levelLoadingMaxRetry: 5,
+          levelLoadingRetryDelay: 600,
+          fragLoadingMaxRetry: 8,
+          fragLoadingRetryDelay: 400,
+          fragLoadingMaxRetryTimeout: 20_000,
+
+          manifestLoadingTimeOut: 12_000,
+          levelLoadingTimeOut: 12_000,
+          fragLoadingTimeOut: 12_000,
           
           xhrSetup: (xhr) => {
             xhr.withCredentials = false;
@@ -1581,13 +1581,15 @@ export default function VideoPlayer({
                   break;
                 }
 
-                if (retryCountRef.current < 3) {
+                if (retryCountRef.current < 4) {
                   retryCountRef.current += 1;
-                  console.warn(`HLS Network error, retrying (${retryCountRef.current}/2)...`);
+                  console.warn(`HLS Network error, retrying (${retryCountRef.current}/4)...`);
                   setIsSlowNetwork(true);
                   setTimeout(() => {
                     if (hlsRef.current) {
-                      hlsRef.current.loadSource(videoUrl);
+                      if (isManifestError) {
+                        hlsRef.current.loadSource(videoUrl);
+                      }
                       hlsRef.current.startLoad();
                     }
                   }, 600 * retryCountRef.current);
@@ -1891,7 +1893,8 @@ export default function VideoPlayer({
         const cur = video.currentTime;
         for (const range of adRangesRef.current) {
           if (cur >= range.start - 0.35 && cur < range.end - 0.1) {
-            video.currentTime = range.end + 0.15;
+            const maxTarget = Number.isFinite(video.duration) && video.duration > 1 ? video.duration - 0.5 : range.end + 0.15;
+            video.currentTime = Math.min(range.end + 0.15, maxTarget);
             break;
           }
         }
@@ -1902,6 +1905,7 @@ export default function VideoPlayer({
       isPlayingRef.current = true;
       setIsPlaying(true);
       isUserPausedRef.current = false;
+      retryCountRef.current = 0;
       setHasRenderedFirstFrame(true);
       clearInitialWatchdogs();
       setIsSlowNetwork(false);
@@ -2024,6 +2028,7 @@ export default function VideoPlayer({
     video.addEventListener('durationchange', onDurationChange);
     video.addEventListener('volumechange', onVolumeChangeEvent);
     video.addEventListener('waiting', onWaiting);
+    video.addEventListener('stalled', onWaiting);
     video.addEventListener('error', onErrorEvent);
     video.addEventListener('webkitbeginfullscreen', onWebkitBeginFs);
     video.addEventListener('webkitendfullscreen', onWebkitEndFs);
@@ -2050,6 +2055,7 @@ export default function VideoPlayer({
       video.removeEventListener('durationchange', onDurationChange);
       video.removeEventListener('volumechange', onVolumeChangeEvent);
       video.removeEventListener('waiting', onWaiting);
+      video.removeEventListener('stalled', onWaiting);
       video.removeEventListener('error', onErrorEvent);
       video.removeEventListener('webkitbeginfullscreen', onWebkitBeginFs);
       video.removeEventListener('webkitendfullscreen', onWebkitEndFs);

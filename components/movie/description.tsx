@@ -810,9 +810,14 @@ export default function Description({ movie, serverData: rawServerData }: any) {
     }
   }, [movie?.name, movie?.slug]);
 
-  // Cloud Resume Playback: Synchronize watch progress from Cloudflare D1 / User Account across devices
+  // Cloud Resume Playback: Synchronize watch progress from User Account across devices
   useEffect(() => {
     if (typeof window === "undefined" || !user || !movie?.slug || !serverData || cloudSyncedRef.current) return;
+    // Never interrupt active playback if the user has already started watching
+    if (lastSavedProgressRef.current > 3) {
+      cloudSyncedRef.current = true;
+      return;
+    }
 
     // If the URL explicitly specified both ep and t query params, respect user's explicit deep-link
     const urlParams = new URLSearchParams(window.location.search);
