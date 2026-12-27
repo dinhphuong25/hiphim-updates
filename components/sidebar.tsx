@@ -1319,9 +1319,9 @@ function SidebarContent({
                         </span>
                       </div>
                       <p className="text-xs sm:text-sm text-white/50 mt-0.5 truncate">
-                        {activeModal === "categories" && "Khám phá kho phim phong phú theo thể loại bạn yêu thích"}
-                        {activeModal === "countries" && "Lọc phim theo xuất xứ và nền điện ảnh quốc gia"}
-                        {activeModal === "years" && "Tìm kiếm các tác phẩm theo năm phát hành và thập niên"}
+                        {activeModal === "categories" && "Chọn thể loại phim muốn xem"}
+                        {activeModal === "countries" && "Chọn quốc gia sản xuất"}
+                        {activeModal === "years" && "Chọn năm phát hành"}
                       </p>
                     </div>
                   </div>
