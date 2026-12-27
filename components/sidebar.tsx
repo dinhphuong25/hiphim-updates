@@ -822,75 +822,19 @@ function SidebarContent({
                 </button>
               </div>
 
-              {/* Super Admin Control Center Hub */}
+              {/* Simple Admin Link */}
               {isSuperAdmin && (
-                <div className="mb-2.5 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-br from-emerald-950/70 via-[#0c140f] to-black border border-emerald-500/35 shadow-[0_4px_25px_rgba(0,0,0,0.6)] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-emerald-400/90 uppercase tracking-wider flex items-center gap-1.5">
-                      <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                      Bảng Điều Hành Quản Trị
-                    </span>
-                  </div>
-
-                  {/* Master Button to Admin */}
-                  <Link
-                    href="/admin"
-                    onClick={() => setIsAccountOpen(false)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500/25 via-brand-green/30 to-emerald-500/25 hover:from-emerald-500/35 hover:to-brand-green/40 border border-emerald-400/40 transition-all group cursor-pointer active:scale-[0.98]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-5 h-5 rounded-md bg-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform shrink-0">
-                        <Shield className="w-3 h-3" />
-                      </div>
-                      <div className="min-w-0 text-left">
-                        <p className="font-black text-xs text-white group-hover:text-emerald-300 transition-colors truncate">
-                          Mở Trang Quản Trị Hệ Thống
-                        </p>
-                        <p className="text-[9.5px] text-white/60 font-normal truncate">Quản trị toàn quyền website</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-emerald-400 group-hover:translate-x-1 transition-transform shrink-0 ml-1" />
-                  </Link>
-
-                  {/* 4 Quick Navigation Shortcuts */}
-                  <div className="grid grid-cols-4 gap-1 pt-0.5">
-                    <Link
-                      href="/admin?tab=users"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl bg-white/[0.04] hover:bg-emerald-500/10 border border-white/5 hover:border-emerald-500/30 text-white/80 hover:text-white transition-all text-center group cursor-pointer"
-                    >
-                      <Users className="w-3 h-3 text-emerald-400 group-hover:scale-110 transition-transform" />
-                      <span className="text-[9.5px] font-semibold">Thành Viên</span>
-                    </Link>
-
-                    <Link
-                      href="/admin?tab=featured"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl bg-white/[0.04] hover:bg-amber-500/10 border border-white/5 hover:border-amber-500/30 text-white/80 hover:text-white transition-all text-center group cursor-pointer"
-                    >
-                      <Film className="w-3 h-3 text-amber-400 group-hover:scale-110 transition-transform" />
-                      <span className="text-[9.5px] font-semibold">Ghim Phim</span>
-                    </Link>
-
-                    <Link
-                      href="/admin?tab=reports"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl bg-white/[0.04] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/30 text-white/80 hover:text-white transition-all text-center group cursor-pointer"
-                    >
-                      <AlertTriangle className="w-3 h-3 text-rose-400 group-hover:scale-110 transition-transform" />
-                      <span className="text-[9.5px] font-semibold">Báo Lỗi</span>
-                    </Link>
-
-                    <Link
-                      href="/admin?tab=settings"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl bg-white/[0.04] hover:bg-sky-500/10 border border-white/5 hover:border-sky-500/30 text-white/80 hover:text-white transition-all text-center group cursor-pointer"
-                    >
-                      <Settings className="w-3 h-3 text-sky-400 group-hover:scale-110 transition-transform" />
-                      <span className="text-[9.5px] font-semibold">Cấu Hình</span>
-                    </Link>
-                  </div>
-                </div>
+                <Link
+                  href="/admin"
+                  onClick={() => setIsAccountOpen(false)}
+                  className="mb-2 w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-brand-green" />
+                    Trang Quản Trị
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-white/40" />
+                </Link>
               )}
 
               {/* Action Links */}

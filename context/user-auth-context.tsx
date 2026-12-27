@@ -887,14 +887,7 @@ export function UserAuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      if (isUserAdmin) {
-        toast.success(`Chào mừng Quản trị viên, ${data.user.name || "bạn"}! Đang vào bảng quản trị...`);
-        setTimeout(() => {
-          window.location.assign(`${window.location.origin}/admin`);
-        }, 300);
-      } else {
-        toast.success(`Chào mừng trở lại, ${data.user.name || "bạn"}!`);
-      }
+      toast.success(`Chào mừng trở lại, ${data.user.name || "bạn"}!`);
 
       return { success: true };
     } catch (err: any) {
