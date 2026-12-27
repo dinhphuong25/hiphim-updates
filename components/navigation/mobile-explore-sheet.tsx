@@ -253,7 +253,7 @@ export default function MobileExploreSheet({
         {/* Scrollable Cards Grid */}
         <div
           ref={scrollRef}
-          className="relative z-10 flex-1 overflow-y-auto modal-scroll custom-scrollbar overscroll-contain p-3 sm:p-4 pb-2"
+          className="relative z-10 flex-1 overflow-y-auto modal-scroll custom-scrollbar overscroll-contain p-3 sm:p-4 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
         >
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             {CARDS.map((card) => {
@@ -338,13 +338,6 @@ export default function MobileExploreSheet({
                 </Link>
               );
             })}
-          </div>
-
-          {/* Bottom swipe hint */}
-          <div className="mt-3 pt-3 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-[var(--midnight-border)] flex items-center justify-center shrink-0">
-            <span className="text-[12px] font-medium text-slate-400/70 tracking-wide select-none">
-              Kéo xuống để đóng
-            </span>
           </div>
         </div>
       </div>
