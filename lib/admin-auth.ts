@@ -10,6 +10,11 @@ import {
 import type { NextRequest } from "next/server";
 import { verifyUserSessionToken, USER_COOKIE_NAME } from "./user-token";
 import { createSessionToken, verifySessionToken, ADMIN_COOKIE_NAME } from "./admin-token";
+import {
+  ADMIN_2FA_COOKIE_NAME,
+  isAdminTotpConfigured,
+  verifyAdmin2faCookieValue,
+} from "./admin-totp";
 export { createSessionToken, verifySessionToken, ADMIN_COOKIE_NAME } from "./admin-token";
 
 export { SUPER_ADMIN_EMAIL };
@@ -17,18 +22,19 @@ export { SUPER_ADMIN_EMAIL };
 export type AdminLevel = "superadmin" | "admin";
 
 /**
- * Resolves the admin level of the request. The role is re-checked against the
- * live user record so demoted, locked or deleted accounts lose access immediately.
+ * Verifies the underlying user/admin login session (without requiring 2FA OTP yet).
  */
-export async function getAdminLevel(req: NextRequest): Promise<AdminLevel | null> {
+export async function getBaseAdminSession(
+  req: NextRequest
+): Promise<{ level: AdminLevel; subject: string } | null> {
   const userToken = req.cookies.get(USER_COOKIE_NAME)?.value;
   if (userToken) {
     const payload = await verifyUserSessionToken(userToken);
     if (payload?.userId) {
       const user = await findUserByIdPersistent(payload.userId).catch(() => null);
       if (user && !user.isLocked) {
-        if (isSuperAdmin(user)) return "superadmin";
-        if (user.role === "admin") return "admin";
+        if (isSuperAdmin(user)) return { level: "superadmin", subject: user.email || user.id };
+        if (user.role === "admin") return { level: "admin", subject: user.email || user.id };
       }
     }
   }
@@ -38,16 +44,33 @@ export async function getAdminLevel(req: NextRequest): Promise<AdminLevel | null
   if (adminToken && (await verifySessionToken(adminToken))) {
     const username = adminToken.split(":")[0] || "";
     if (isSuperAdmin(username) || username.toLowerCase() === SUPER_ADMIN_EMAIL.split("@")[0].toLowerCase()) {
-      return "superadmin";
+      return { level: "superadmin", subject: username };
     }
     const user = username.includes("@") ? await findUserByEmailPersistent(username).catch(() => null) : null;
     if (user && !user.isLocked) {
-      if (isSuperAdmin(user)) return "superadmin";
-      if (user.role === "admin") return "admin";
+      if (isSuperAdmin(user)) return { level: "superadmin", subject: user.email || user.id };
+      if (user.role === "admin") return { level: "admin", subject: user.email || user.id };
     }
   }
 
   return null;
+}
+
+/**
+ * Resolves the admin level of the request. Requires BOTH a live admin session
+ * AND a valid 2FA TOTP verification cookie (when TOTP is configured or in production).
+ */
+export async function getAdminLevel(req: NextRequest): Promise<AdminLevel | null> {
+  const session = await getBaseAdminSession(req);
+  if (!session) return null;
+
+  if (isAdminTotpConfigured() || process.env.NODE_ENV === "production") {
+    const twoFaToken = req.cookies.get(ADMIN_2FA_COOKIE_NAME)?.value;
+    const verified = await verifyAdmin2faCookieValue(twoFaToken, session.subject);
+    if (!verified) return null;
+  }
+
+  return session.level;
 }
 
 /**

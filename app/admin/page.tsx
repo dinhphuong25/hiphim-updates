@@ -125,6 +125,12 @@ export default function AdminDashboardPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [newSlug, setNewSlug] = useState("");
 
+  // 2FA TOTP Gate state
+  const [twoFaStatus, setTwoFaStatus] = useState<"checking" | "required" | "unconfigured" | "verified">("checking");
+  const [totpCode, setTotpCode] = useState("");
+  const [totpError, setTotpError] = useState("");
+  const [isVerifying2fa, setIsVerifying2fa] = useState(false);
+
   // Cache update test state
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<any>(null);
@@ -740,8 +746,37 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Load dashboard data on mount
+  // Check 2FA OTP gate before loading any admin data
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/verify-2fa", { cache: "no-store" });
+        if (res.status === 401) {
+          router.push("/");
+          return;
+        }
+        const data = await res.json();
+        if (cancelled) return;
+        if (!data.totpConfigured) {
+          setTwoFaStatus("unconfigured");
+        } else if (data.verified) {
+          setTwoFaStatus("verified");
+        } else {
+          setTwoFaStatus("required");
+        }
+      } catch {
+        if (!cancelled) setTwoFaStatus("required");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  // Load dashboard data only after 2FA OTP is verified
+  useEffect(() => {
+    if (twoFaStatus !== "verified") return;
     fetchConfig();
     checkApiHealth();
     fetchUsers();
@@ -750,7 +785,36 @@ export default function AdminDashboardPage() {
     fetchSystemNotifs();
     fetchAdsAnalytics();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [twoFaStatus]);
+
+  const handleVerifyTotp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = totpCode.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(clean)) {
+      setTotpError("Vui lòng nhập đủ 6 chữ số từ ứng dụng Authenticator.");
+      return;
+    }
+    setIsVerifying2fa(true);
+    setTotpError("");
+    try {
+      const res = await fetch("/api/admin/verify-2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setTotpError(data.error || "Mã OTP không chính xác.");
+        return;
+      }
+      toast.success("Xác thực 2 lớp thành công!");
+      setTwoFaStatus("verified");
+    } catch {
+      setTotpError("Lỗi kết nối máy chủ.");
+    } finally {
+      setIsVerifying2fa(false);
+    }
+  };
 
   const handleToggleAdOption = async (
     key: keyof NonNullable<SiteConfig["ads"]>,
@@ -911,6 +975,93 @@ export default function AdminDashboardPage() {
       setIsChangingPassword(false);
     }
   };
+
+  if (twoFaStatus === "checking") {
+    return (
+      <div className="min-h-screen bg-[#070707] flex flex-col items-center justify-center text-white gap-3">
+        <RefreshCw className="w-8 h-8 text-brand-green animate-spin" />
+        <p className="text-xs font-bold text-white/60">Đang kiểm tra bảo mật 2 lớp...</p>
+      </div>
+    );
+  }
+
+  if (twoFaStatus === "unconfigured") {
+    return (
+      <div className="min-h-screen bg-[#070A0D] flex items-center justify-center p-4 text-white">
+        <div className="w-full max-w-md rounded-2xl bg-[#0E1317] border border-white/10 p-6 space-y-4 shadow-2xl text-center">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-300 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-lg font-bold">Chưa cấu hình mã bảo mật 2FA</h1>
+          <p className="text-xs text-white/65 leading-relaxed">
+            Vui lòng thêm biến môi trường <code className="text-brand-green">ADMIN_TOTP_SECRET</code> trên Vercel rồi Redeploy để kích hoạt cổng xác thực Authenticator cho trang quản trị.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer transition-colors"
+          >
+            Quay lại trang chủ
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (twoFaStatus === "required") {
+    return (
+      <div className="min-h-screen bg-[#070A0D] flex items-center justify-center p-4 text-white">
+        <form
+          onSubmit={handleVerifyTotp}
+          className="w-full max-w-sm rounded-2xl bg-[#0E1317] border border-white/10 p-6 space-y-4 shadow-2xl"
+        >
+          <div className="flex flex-col items-center text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-brand-green/15 border border-brand-green/35 text-brand-green flex items-center justify-center">
+              <Shield className="w-6 h-6" />
+            </div>
+            <h1 className="text-lg font-bold">Xác thực quản trị (2FA)</h1>
+            <p className="text-xs text-white/60">
+              Nhập mã OTP 6 số từ ứng dụng Google Authenticator để truy cập trang quản trị.
+            </p>
+          </div>
+
+          {totpError && (
+            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs text-center">
+              {totpError}
+            </div>
+          )}
+
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={6}
+            value={totpCode}
+            onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="000000"
+            className="w-full h-12 px-4 rounded-xl bg-black/50 border border-white/15 focus:border-brand-green focus:outline-none text-center text-xl font-mono tracking-[0.45em] text-white"
+          />
+
+          <button
+            type="submit"
+            disabled={isVerifying2fa || totpCode.length !== 6}
+            className="w-full py-3 rounded-xl bg-brand-green hover:bg-brand-green-hover disabled:opacity-50 text-black font-extrabold text-sm transition-colors cursor-pointer"
+          >
+            {isVerifying2fa ? "Đang xác thực..." : "Xác nhận vào Quản trị"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="w-full py-2 text-xs text-white/50 hover:text-white transition-colors cursor-pointer"
+          >
+            ← Quay lại trang chủ
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   if (isLoading || !config) {
     return (

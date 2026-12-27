@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-auth";
+import { ADMIN_2FA_COOKIE_NAME } from "@/lib/admin-totp";
 import { USER_COOKIE_NAME } from "@/lib/user-token";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST() {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_COOKIE_NAME);
+  cookieStore.delete(ADMIN_2FA_COOKIE_NAME);
   cookieStore.delete(USER_COOKIE_NAME);
 
   const res = NextResponse.json(
@@ -23,8 +25,16 @@ export async function POST() {
     }
   );
 
-  // Clear admin session
+  // Clear admin session & 2FA session
   res.cookies.set(ADMIN_COOKIE_NAME, "", {
+    path: "/",
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    expires: new Date(0),
+  });
+  res.cookies.set(ADMIN_2FA_COOKIE_NAME, "", {
     path: "/",
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
