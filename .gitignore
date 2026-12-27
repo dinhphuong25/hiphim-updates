@@ -40,6 +40,8 @@ yarn-error.log*
 /data/ratings.json
 /data/reports.json
 /data/seed-users-d1.sql
+/data/d1-backup.sql
+/data/neon-import.sql
 /lib/seed-data.json
 
 # vercel

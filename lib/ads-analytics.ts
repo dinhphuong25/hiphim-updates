@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { getD1Database } from "@/lib/d1-db";
+import { ensureVercelDatabase, vercelSql } from "@/lib/vercel-db";
 
 export type AdPlacement = "popup" | "catfish" | "tvc";
 export type AdEvent = "impression" | "click";
@@ -84,6 +85,29 @@ function writeStatsToFile(stats: DailyAdStat[]): void {
 }
 
 let d1TableInitialized = false;
+let pgTableInitialized = false;
+
+async function ensurePgTable(): Promise<boolean> {
+  if (pgTableInitialized) return true;
+  if (!(await ensureVercelDatabase()) || !vercelSql) return false;
+  try {
+    await vercelSql`
+      CREATE TABLE IF NOT EXISTS hiphim_ads_stats (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        placement TEXT NOT NULL,
+        impressions INT NOT NULL DEFAULT 0,
+        clicks INT NOT NULL DEFAULT 0,
+        updated_at BIGINT
+      )
+    `;
+    pgTableInitialized = true;
+    return true;
+  } catch (err) {
+    console.warn("[Postgres] Could not create ads stats table:", err);
+    return false;
+  }
+}
 
 async function ensureD1Table(): Promise<boolean> {
   if (d1TableInitialized) return true;
@@ -140,11 +164,30 @@ export async function recordAdEvent(placement: AdPlacement, event: AdEvent): Pro
         .run();
       return true;
     } catch (err) {
-      console.warn("[D1] Error recording ad event, falling back to local:", err);
+      console.warn("[D1] Error recording ad event, falling back:", err);
     }
   }
 
-  // 2. Fallback to local file
+  // 2. Try Neon PostgreSQL (Vercel)
+  if (await ensurePgTable()) {
+    try {
+      const impAdd = event === "impression" ? 1 : 0;
+      const clkAdd = event === "click" ? 1 : 0;
+      await vercelSql`
+        INSERT INTO hiphim_ads_stats (id, date, placement, impressions, clicks, updated_at)
+        VALUES (${id}, ${today}, ${placement}, ${impAdd}, ${clkAdd}, ${now})
+        ON CONFLICT (id) DO UPDATE SET
+          impressions = hiphim_ads_stats.impressions + ${impAdd},
+          clicks = hiphim_ads_stats.clicks + ${clkAdd},
+          updated_at = ${now}
+      `;
+      return true;
+    } catch (err) {
+      console.warn("[Postgres] Error recording ad event, falling back to local:", err);
+    }
+  }
+
+  // 3. Fallback to local file
   const stats = readStatsFromFile();
   const idx = stats.findIndex((s) => s.date === today && s.placement === placement);
   if (idx !== -1) {
@@ -183,11 +226,30 @@ export async function getAdsAnalyticsSummary(): Promise<AdsAnalyticsSummary> {
         rawStats = results;
       }
     } catch (err) {
-      console.warn("[D1] Error fetching ads stats, using local file:", err);
+      console.warn("[D1] Error fetching ads stats, falling back:", err);
     }
   }
 
-  // 2. Fallback to local file if D1 has no records
+  // 2. Try Neon PostgreSQL (Vercel)
+  if (rawStats.length === 0 && (await ensurePgTable())) {
+    try {
+      const rows = await vercelSql`
+        SELECT date, placement, impressions, clicks FROM hiphim_ads_stats ORDER BY date DESC
+      `;
+      if (rows && rows.length > 0) {
+        rawStats = rows.map((r: any) => ({
+          date: r.date,
+          placement: r.placement,
+          impressions: Number(r.impressions) || 0,
+          clicks: Number(r.clicks) || 0,
+        }));
+      }
+    } catch (err) {
+      console.warn("[Postgres] Error fetching ads stats, using local file:", err);
+    }
+  }
+
+  // 3. Fallback to local file if DB has no records
   if (rawStats.length === 0) {
     rawStats = readStatsFromFile();
   }

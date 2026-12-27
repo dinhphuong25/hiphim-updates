@@ -8,7 +8,7 @@
   "scripts": {
     "postinstall": "node scripts/patch-opennext.js",
     "dev": "next dev",
-    "build": "node scripts/patch-opennext.js && npx opennextjs-cloudflare build",
+    "build": "next build",
     "build:next": "next build",
     "pages:build": "node scripts/patch-opennext.js && npx opennextjs-cloudflare build",
     "build:analyze": "ANALYZE=true next build",

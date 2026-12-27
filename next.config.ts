@@ -173,6 +173,12 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  async rewrites() {
+    return [
+      { source: "/_img", destination: "/api/img" },
+    ];
+  },
+
   async redirects() {
     return [
       { source: "/home", destination: "/", permanent: true },
