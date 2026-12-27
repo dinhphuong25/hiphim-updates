@@ -11,6 +11,7 @@ import { UserAuthProvider } from "@/context/user-auth-context";
 import { NavigationTabProvider } from "@/context/navigation-tab-context";
 import { TET_INIT_SCRIPT } from "@/lib/tet";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 // Be Vietnam Pro — font hỗ trợ tiếng Việt tốt nhất, sans-serif hiện đại
 const beVietnam = Be_Vietnam_Pro({
@@ -222,6 +223,7 @@ export default function RootLayout({
           <DeferredGlobalUI initialAnnouncement={siteConfig.announcement} />
         </UserAuthProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
