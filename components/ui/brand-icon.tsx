@@ -131,16 +131,21 @@ function BrandIconComponent({ className, size = "md" }: BrandIconProps) {
         />
       </svg>
 
-      {/* Seasonal Santa hat — visible only when <html> has the `xmas` class */}
+      {/* Seasonal Tết red lantern — visible only when <html> has the `tet` class */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 32 28"
-        className="hp-xmas-hat pointer-events-none absolute z-20"
+        viewBox="0 0 24 34"
+        className="hp-tet-lantern pointer-events-none absolute z-20"
       >
-        <path d="M4 22 C6 12 12 4 21 3 C26 2.5 29 6 28 11 L25.5 9.5 C24 15 22 19 22 22 Z" fill="#E11D2E" />
-        <path d="M9 15 C12 8 17 5 22 4.5" stroke="#FF5A67" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.7" />
-        <rect x="2" y="20" width="22.5" height="6" rx="3" fill="#F8FAFC" />
-        <circle cx="27.5" cy="11.5" r="3.2" fill="#F8FAFC" />
+        <line x1="12" y1="0" x2="12" y2="5" stroke="#FACC15" strokeWidth="1.5" />
+        <rect x="8" y="4.5" width="8" height="2.4" rx="1" fill="#FACC15" />
+        <ellipse cx="12" cy="14" rx="7.5" ry="8" fill="#DC2626" />
+        <ellipse cx="12" cy="14" rx="4.2" ry="7.8" fill="#EF4444" />
+        <line x1="12" y1="6.2" x2="12" y2="21.8" stroke="#FCA5A5" strokeWidth="0.7" opacity="0.7" />
+        <rect x="8" y="21" width="8" height="2.4" rx="1" fill="#FACC15" />
+        <line x1="12" y1="23.4" x2="12" y2="30" stroke="#FACC15" strokeWidth="1.4" />
+        <line x1="10" y1="24" x2="9.5" y2="29" stroke="#FACC15" strokeWidth="1" />
+        <line x1="14" y1="24" x2="14.5" y2="29" stroke="#FACC15" strokeWidth="1" />
       </svg>
     </div>
   );

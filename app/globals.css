@@ -541,17 +541,27 @@ video::-webkit-media-controls-download-button {
   100% { width: 100%; }
 }
 
-/* ===== Christmas season decorations (enabled via html.xmas, see lib/christmas.ts) ===== */
-.hp-xmas-hat {
+/* ===== Tết season decorations (enabled via html.tet, see lib/tet.ts) ===== */
+.hp-tet-lantern {
   display: none;
-  width: 66%;
+  width: 44%;
   height: auto;
-  top: -32%;
-  left: -16%;
-  transform: rotate(-24deg);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  top: -18%;
+  left: -20%;
+  transform-origin: top center;
+  animation: hpLanternSway 3.6s ease-in-out infinite;
+  filter: drop-shadow(0 2px 4px rgba(220, 38, 38, 0.45));
 }
 
-.xmas .hp-xmas-hat {
+.tet .hp-tet-lantern {
   display: block;
+}
+
+@keyframes hpLanternSway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-tet-lantern { animation: none; }
 }

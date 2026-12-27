@@ -9,7 +9,7 @@ import AppShell from "@/components/layout/app-shell";
 import DeferredGlobalUI from "@/components/layout/deferred-global-ui";
 import { UserAuthProvider } from "@/context/user-auth-context";
 import { NavigationTabProvider } from "@/context/navigation-tab-context";
-import { CHRISTMAS_INIT_SCRIPT } from "@/lib/christmas";
+import { TET_INIT_SCRIPT } from "@/lib/tet";
 import { Analytics } from "@vercel/analytics/next";
 
 // Be Vietnam Pro — font hỗ trợ tiếng Việt tốt nhất, sans-serif hiện đại
@@ -177,7 +177,7 @@ export default function RootLayout({
                   document.documentElement.classList.add('dark');
                   window.__INITIAL_THEME__='dark';
                 }
-                ${CHRISTMAS_INIT_SCRIPT}
+                ${TET_INIT_SCRIPT}
               })();
             `,
           }}
