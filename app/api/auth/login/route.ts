@@ -2,48 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { findUserByEmailPersistent, verifyPassword, isSuperAdmin } from "@/lib/user-store";
 import { createUserSessionToken, USER_COOKIE_NAME } from "@/lib/user-token";
 import { createSessionToken, ADMIN_COOKIE_NAME, SUPER_ADMIN_EMAIL } from "@/lib/admin-auth";
+import {
+  getClientIp,
+  checkAttemptLockout,
+  recordFailedAttempt,
+  clearAttemptLockout,
+} from "@/lib/auth-rate-limit";
 
-// Brute-force lockout tracker (5 failed attempts -> 15 minute lockout)
-const loginAttemptMap = new Map<string, { failures: number; lockUntil: number; lastAttempt: number }>();
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
-const WINDOW_DURATION_MS = 15 * 60 * 1000;
-
-function checkBruteForce(key: string): { blocked: boolean; remainingSeconds: number } {
-  const now = Date.now();
-  const record = loginAttemptMap.get(key);
-  if (!record) return { blocked: false, remainingSeconds: 0 };
-
-  if (record.lockUntil > now) {
-    return {
-      blocked: true,
-      remainingSeconds: Math.ceil((record.lockUntil - now) / 1000),
-    };
-  }
-
-  if (now - record.lastAttempt > WINDOW_DURATION_MS) {
-    loginAttemptMap.delete(key);
-  }
-  return { blocked: false, remainingSeconds: 0 };
-}
-
-function recordFailedAttempt(key: string) {
-  const now = Date.now();
-  if (loginAttemptMap.size > 5000) loginAttemptMap.clear();
-  const existing = loginAttemptMap.get(key);
-  const failures = existing && now - existing.lastAttempt <= WINDOW_DURATION_MS ? existing.failures + 1 : 1;
-  const lockUntil = failures >= MAX_FAILED_ATTEMPTS ? now + LOCKOUT_DURATION_MS : 0;
-  loginAttemptMap.set(key, { failures, lockUntil, lastAttempt: now });
-}
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-
+    const ip = getClientIp(request);
     const body = await request.json();
     const { email, password } = body;
 
@@ -55,15 +26,14 @@ export async function POST(request: NextRequest) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const attemptKey = `${ip}:${normalizedEmail}`;
+    const attemptKey = `login:${ip}:${normalizedEmail}`;
 
-    const bruteForceStatus = checkBruteForce(attemptKey);
-    if (bruteForceStatus.blocked) {
-      const mins = Math.ceil(bruteForceStatus.remainingSeconds / 60);
+    const lockout = await checkAttemptLockout(attemptKey);
+    if (lockout.locked) {
       return NextResponse.json(
         {
           success: false,
-          error: `Tài khoản tạm khóa đăng nhập do nhập sai mật khẩu quá ${MAX_FAILED_ATTEMPTS} lần. Vui lòng thử lại sau ${mins} phút.`,
+          error: `Tài khoản tạm khóa đăng nhập do nhập sai mật khẩu quá ${MAX_FAILED_ATTEMPTS} lần. Vui lòng thử lại sau ${lockout.waitMinutes} phút.`,
         },
         { status: 429 }
       );
@@ -71,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const user = await findUserByEmailPersistent(normalizedEmail);
     if (!user) {
-      recordFailedAttempt(attemptKey);
+      await recordFailedAttempt(attemptKey, MAX_FAILED_ATTEMPTS, LOCKOUT_DURATION_MS);
       return NextResponse.json(
         { success: false, error: "Tài khoản hoặc mật khẩu không chính xác" },
         { status: 401 }
@@ -82,18 +52,16 @@ export async function POST(request: NextRequest) {
       (await verifyPassword(password, user.passwordHash)) ||
       (password !== password.trim() && (await verifyPassword(password.trim(), user.passwordHash)));
     if (!isValid) {
-      recordFailedAttempt(attemptKey);
+      await recordFailedAttempt(attemptKey, MAX_FAILED_ATTEMPTS, LOCKOUT_DURATION_MS);
       return NextResponse.json(
         { success: false, error: "Tài khoản hoặc mật khẩu không chính xác" },
         { status: 401 }
       );
     }
 
-    // Clear failed attempts on successful authentication
-    loginAttemptMap.delete(attemptKey);
+    await clearAttemptLockout(attemptKey);
 
-    // Check if account is permanently locked
-    if (user.isLocked) {
+    if (user.isLocked || user.bannedUntil === -1) {
       return NextResponse.json(
         {
           success: false,
@@ -103,13 +71,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const now = Date.now();
+    if (user.bannedUntil && user.bannedUntil > now) {
+      const remainingMinutes = Math.max(1, Math.ceil((user.bannedUntil - now) / 60_000));
+      const remainingLabel =
+        remainingMinutes >= 60
+          ? `${Math.ceil(remainingMinutes / 60)} giờ`
+          : `${remainingMinutes} phút`;
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Tài khoản của bạn đang bị tạm khóa (${remainingLabel} còn lại) do: "${user.banReason || "Vi phạm quy định hệ thống"}".`,
+        },
+        { status: 403 }
+      );
+    }
+
     const isSuper = isSuperAdmin(user);
-    const role = isSuper ? "superadmin" : (user.role || "user");
+    const role = isSuper ? "superadmin" : user.role || "user";
     const sessionToken = await createUserSessionToken(user.id, user.email, {
       name: user.name,
       avatar: user.avatar,
       role,
       isVerified: user.isVerified,
+      sessionVersion: user.sessionVersion || 1,
     });
 
     const response = NextResponse.json({
@@ -123,10 +108,10 @@ export async function POST(request: NextRequest) {
         isVerified: user.isVerified,
         role,
         createdAt: user.createdAt,
-        isLocked: Boolean(user.isLocked),
-        bannedUntil: user.bannedUntil || 0,
-        banReason: user.banReason || "",
-        bannedAt: user.bannedAt,
+        isLocked: false,
+        bannedUntil: 0,
+        banReason: "",
+        bannedAt: undefined,
         favorites: user.favorites || [],
         history: user.history || [],
       },
@@ -138,11 +123,10 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 86400 * 30, // 30 days
+      maxAge: 86400 * 30,
       path: "/",
     });
 
-    // Single Sign-On: If Super Admin or Admin, automatically issue admin session cookie
     if (isSuper || role === "admin") {
       const adminToken = await createSessionToken(user.email || SUPER_ADMIN_EMAIL);
       response.cookies.set({
@@ -151,13 +135,13 @@ export async function POST(request: NextRequest) {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
-        maxAge: 86400 * 7, // 7 days
+        maxAge: 86400 * 7,
         path: "/",
       });
     }
 
     return response;
-  } catch (err: any) {
+  } catch (err) {
     console.error("Login error:", err);
     return NextResponse.json(
       { success: false, error: "Đã xảy ra lỗi khi đăng nhập" },

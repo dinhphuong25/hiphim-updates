@@ -1,6 +1,29 @@
 import { getD1Database } from "@/lib/d1-db";
 import { ensureVercelDatabase, vercelSql } from "@/lib/vercel-db";
 
+/**
+ * Extracts the real client IP safely on Vercel, Cloudflare, and reverse proxies.
+ * Prevents spoofing `cf-connecting-ip` when hosted directly on Vercel without Cloudflare in front.
+ */
+export function getClientIp(request: { headers: { get(name: string): string | null } }): string {
+  const isVercel = Boolean(process.env.VERCEL);
+  if (isVercel) {
+    return (
+      request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip")?.trim() ||
+      "unknown"
+    );
+  }
+  const hasCfRay = Boolean(request.headers.get("cf-ray"));
+  return (
+    (hasCfRay ? request.headers.get("cf-connecting-ip")?.trim() : null) ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
+
 interface RateLimitRow {
   key: string;
   count: number;

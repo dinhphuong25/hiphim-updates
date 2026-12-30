@@ -27,6 +27,7 @@ export interface UserProfile {
   bannedUntil?: number; // timestamp in ms, or -1 for permanent
   banReason?: string;
   bannedAt?: string;
+  sessionVersion?: number;
 }
 
 export interface User extends UserProfile {
@@ -232,8 +233,10 @@ async function writePersistentUser(user: User): Promise<boolean> {
   // 2. Fallback to PostgreSQL
   if (await ensureVercelDatabase()) {
     try {
-      await vercelSql!`INSERT INTO hiphim_users (email, id, data) VALUES (${user.email}, ${user.id}, ${JSON.stringify(user)}::jsonb)
-        ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id, data = EXCLUDED.data`;
+      const normalizedEmail = user.email.trim().toLowerCase();
+      const nowMs = Date.now();
+      await vercelSql!`INSERT INTO hiphim_users (email, id, data, updated_at) VALUES (${normalizedEmail}, ${user.id}, ${JSON.stringify(user)}::jsonb, ${nowMs})
+        ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`;
       return true;
     } catch (err) {
       console.warn("[Postgres] Error writing user, falling back to local file:", err);
@@ -558,7 +561,7 @@ export async function verifyAndCreateUserPersistent(
 
   if (await ensureVercelDatabase()) {
     try {
-      await vercelSql!`INSERT INTO hiphim_users (email, id, data) VALUES (${newUser.email}, ${newUser.id}, ${JSON.stringify(newUser)}::jsonb)`;
+      await vercelSql!`INSERT INTO hiphim_users (email, id, data, updated_at) VALUES (${normalized}, ${newUser.id}, ${JSON.stringify(newUser)}::jsonb, ${Date.now()})`;
       await vercelSql!`DELETE FROM hiphim_pending_registrations WHERE email = ${normalized}`;
     } catch (error: unknown) {
       if ((error as { code?: string })?.code === "23505") {
@@ -588,28 +591,65 @@ export async function verifyAndCreateUserPersistent(
   return { user: newUser };
 }
 
+function sanitizeFavoriteItem(fav: any, fallbackSlug: string, addedAt: number) {
+  return {
+    slug: fallbackSlug.slice(0, 180),
+    name: typeof fav?.name === "string" ? fav.name.slice(0, 220) : fallbackSlug.slice(0, 180),
+    origin_name: typeof fav?.origin_name === "string" ? fav.origin_name.slice(0, 220) : undefined,
+    thumb_url: typeof fav?.thumb_url === "string" ? fav.thumb_url.slice(0, 500) : undefined,
+    poster_url: typeof fav?.poster_url === "string" ? fav.poster_url.slice(0, 500) : undefined,
+    year: fav?.year ? Number(fav.year) || undefined : undefined,
+    quality: typeof fav?.quality === "string" ? fav.quality.slice(0, 40) : undefined,
+    lang: typeof fav?.lang === "string" ? fav.lang.slice(0, 60) : undefined,
+    episode_current: typeof fav?.episode_current === "string" ? fav.episode_current.slice(0, 60) : undefined,
+    addedAt,
+  };
+}
+
+function sanitizeHistoryItem(item: any, fallbackSlug: string, currentTime: number, duration: number, watchedAt: number) {
+  return {
+    slug: fallbackSlug.slice(0, 180),
+    movieSlug: fallbackSlug.slice(0, 180),
+    name: typeof item?.name === "string" ? item.name.slice(0, 220) : fallbackSlug.slice(0, 180),
+    origin_name: typeof item?.origin_name === "string" ? item.origin_name.slice(0, 220) : undefined,
+    thumb_url: typeof item?.thumb_url === "string" ? item.thumb_url.slice(0, 500) : undefined,
+    poster_url: typeof item?.poster_url === "string" ? item.poster_url.slice(0, 500) : undefined,
+    year: item?.year ? Number(item.year) || undefined : undefined,
+    quality: typeof item?.quality === "string" ? item.quality.slice(0, 40) : undefined,
+    lang: typeof item?.lang === "string" ? item.lang.slice(0, 60) : undefined,
+    episode_current: typeof item?.episode_current === "string" ? item.episode_current.slice(0, 60) : undefined,
+    episodeName: typeof item?.episodeName === "string" ? item.episodeName.slice(0, 80) : undefined,
+    episodeSlug: typeof item?.episodeSlug === "string" ? item.episodeSlug.slice(0, 80) : undefined,
+    episodeIndex: typeof item?.episodeIndex === "number" ? item.episodeIndex : undefined,
+    serverIndex: typeof item?.serverIndex === "number" ? item.serverIndex : undefined,
+    currentTime,
+    duration,
+    watchedAt,
+  };
+}
+
 export async function syncUserDataPersistent(
   userId: string,
   localFavorites?: any[],
   localHistory?: any[],
   mode: "merge" | "replace" = "merge"
 ): Promise<{ favorites: any[]; history: any[] }> {
+  // Always read fresh DB state before mutating so concurrent admin bans/role updates are never overwritten
+  invalidateUserProfileCache(userId);
   const user = await findUserByIdPersistent(userId);
-  if (!user) return { favorites: localFavorites || [], history: localHistory || [] };
+  if (!user || user.isLocked) {
+    return { favorites: user?.favorites || localFavorites || [], history: user?.history || localHistory || [] };
+  }
 
   const dedupeAndSortFavorites = (list: any[]) => {
     const favMap = new Map<string, any>();
     for (const fav of list) {
-      const slug = (fav?.slug || fav?.movie?.slug || "").trim();
+      if (!fav || typeof fav !== "object") continue;
+      const slug = String(fav?.slug || fav?.movie?.slug || "").trim();
       if (!slug) continue;
       const existing = favMap.get(slug);
       const addedAt = Number(fav.addedAt || fav.timestamp || existing?.addedAt || Date.now());
-      favMap.set(slug, {
-        ...(existing || {}),
-        ...fav,
-        slug,
-        addedAt,
-      });
+      favMap.set(slug, sanitizeFavoriteItem({ ...(existing || {}), ...fav }, slug, addedAt));
     }
     return Array.from(favMap.values())
       .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0))
@@ -619,7 +659,8 @@ export async function syncUserDataPersistent(
   const dedupeAndSortHistory = (list: any[]) => {
     const historyMap = new Map<string, any>();
     for (const item of list) {
-      const slug = (item?.slug || item?.movieSlug || "").trim();
+      if (!item || typeof item !== "object") continue;
+      const slug = String(item?.slug || item?.movieSlug || "").trim();
       if (!slug) continue;
       const existing = historyMap.get(slug);
       const itemTime = Number(item.watchedAt || item.timestamp || 0);
@@ -631,43 +672,39 @@ export async function syncUserDataPersistent(
           item.episodeIndex === existing.episodeIndex);
 
       if (!existing || itemTime >= existingTime) {
-        historyMap.set(slug, {
-          ...(existing || {}),
-          ...item,
+        const curTime =
+          Number(item.currentTime) > 0
+            ? Number(item.currentTime)
+            : isSameEp
+            ? Number(existing?.currentTime) || 0
+            : 0;
+        const dur =
+          Number(item.duration) > 0
+            ? Number(item.duration)
+            : isSameEp
+            ? Number(existing?.duration) || 0
+            : 0;
+        historyMap.set(
           slug,
-          currentTime:
-            Number(item.currentTime) > 0
-              ? Number(item.currentTime)
-              : isSameEp
-              ? Number(existing?.currentTime) || 0
-              : 0,
-          duration:
-            Number(item.duration) > 0
-              ? Number(item.duration)
-              : isSameEp
-              ? Number(existing?.duration) || 0
-              : 0,
-          watchedAt: Math.max(itemTime, existingTime) || Date.now(),
-        });
+          sanitizeHistoryItem({ ...(existing || {}), ...item }, slug, curTime, dur, Math.max(itemTime, existingTime) || Date.now())
+        );
       } else {
-        historyMap.set(slug, {
-          ...item,
-          ...existing,
+        const curTime =
+          Number(existing.currentTime) > 0
+            ? Number(existing.currentTime)
+            : isSameEp
+            ? Number(item.currentTime) || 0
+            : 0;
+        const dur =
+          Number(existing.duration) > 0
+            ? Number(existing.duration)
+            : isSameEp
+            ? Number(item.duration) || 0
+            : 0;
+        historyMap.set(
           slug,
-          currentTime:
-            Number(existing.currentTime) > 0
-              ? Number(existing.currentTime)
-              : isSameEp
-              ? Number(item.currentTime) || 0
-              : 0,
-          duration:
-            Number(existing.duration) > 0
-              ? Number(existing.duration)
-              : isSameEp
-              ? Number(item.duration) || 0
-              : 0,
-          watchedAt: Math.max(itemTime, existingTime) || Date.now(),
-        });
+          sanitizeHistoryItem({ ...item, ...existing }, slug, curTime, dur, Math.max(itemTime, existingTime) || Date.now())
+        );
       }
     }
     return Array.from(historyMap.values())
@@ -711,6 +748,30 @@ export async function syncUserDataPersistent(
     }
   }
 
+  // Atomic JSONB merge in PostgreSQL so concurrent sync writes never overwrite passwordHash, role, or bans
+  if (await ensureVercelDatabase()) {
+    try {
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+      await vercelSql!`
+        UPDATE hiphim_users
+        SET updated_at = ${nowMs},
+            data = data || jsonb_build_object(
+              'favorites', ${JSON.stringify(mergedFavorites)}::jsonb,
+              'history', ${JSON.stringify(mergedHistory)}::jsonb,
+              'updatedAt', to_jsonb(${nowIso}::text)
+            )
+        WHERE id = ${user.id}
+      `;
+      invalidateUserProfileCache(user.id);
+      invalidateUserProfileCache(user.email);
+      invalidateAdminUsersCache();
+      return { favorites: mergedFavorites, history: mergedHistory };
+    } catch (err) {
+      console.warn("[Postgres] Atomic sync update fallback:", err);
+    }
+  }
+
   const updated: User = {
     ...user,
     favorites: mergedFavorites,
@@ -721,7 +782,10 @@ export async function syncUserDataPersistent(
   return { favorites: mergedFavorites, history: mergedHistory };
 }
 
+const IS_READONLY_FS = Boolean(process.env.VERCEL);
+
 function ensureDirectory() {
+  if (IS_READONLY_FS) return;
   const dir = path.join(process.cwd(), "data");
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -729,6 +793,7 @@ function ensureDirectory() {
 }
 
 function readUsers(): User[] {
+  if (IS_READONLY_FS) return [];
   try {
     ensureDirectory();
     if (fs.existsSync(USERS_FILE_PATH)) {
@@ -743,6 +808,7 @@ function readUsers(): User[] {
 }
 
 function writeUsers(users: User[]): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureDirectory();
     fs.writeFileSync(USERS_FILE_PATH, JSON.stringify(users, null, 2), "utf-8");
@@ -752,12 +818,12 @@ function writeUsers(users: User[]): void {
 }
 
 function readPending(): PendingRegistration[] {
+  if (IS_READONLY_FS) return [];
   try {
     ensureDirectory();
     if (fs.existsSync(PENDING_FILE_PATH)) {
       const data = fs.readFileSync(PENDING_FILE_PATH, "utf-8");
       const list: PendingRegistration[] = JSON.parse(data) || [];
-      // Clean expired
       return list.filter((p) => p.expiresAt > Date.now());
     }
   } catch (err) {
@@ -767,6 +833,7 @@ function readPending(): PendingRegistration[] {
 }
 
 function writePending(list: PendingRegistration[]): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureDirectory();
     fs.writeFileSync(PENDING_FILE_PATH, JSON.stringify(list, null, 2), "utf-8");
@@ -1101,12 +1168,32 @@ function toAdminUserDetail(user: User): UserAdminDetail {
           watchedAt: Number(latest.watchedAt) || 0,
         }
       : null,
-    favorites: user.favorites || [],
-    history: (user.history || []).slice(0, 50),
+    favorites: (user.favorites || []).slice(0, 30).map((f: any) => ({
+      slug: f?.slug,
+      name: f?.name,
+      thumb_url: f?.thumb_url,
+      poster_url: f?.poster_url,
+      year: f?.year,
+      quality: f?.quality,
+      episode_current: f?.episode_current,
+      addedAt: f?.addedAt,
+    })),
+    history: (user.history || []).slice(0, 25).map((h: any) => ({
+      slug: h?.slug || h?.movieSlug,
+      name: h?.name,
+      thumb_url: h?.thumb_url,
+      poster_url: h?.poster_url,
+      episodeName: h?.episodeName,
+      episodeIndex: h?.episodeIndex,
+      currentTime: h?.currentTime,
+      duration: h?.duration,
+      watchedAt: h?.watchedAt,
+    })),
   };
 }
 
 async function getPersistentUserForAdmin(userId: string): Promise<User | null> {
+  invalidateUserProfileCache(userId);
   const user = await readPersistentUserById(userId);
   return user || findUserById(userId) || null;
 }
@@ -1121,7 +1208,19 @@ export function invalidateAdminUsersCache(): void {
 async function updatePersistentUser(userId: string, updates: Partial<User>): Promise<User | null> {
   const user = await getPersistentUserForAdmin(userId);
   if (!user) return null;
-  const updated = { ...user, ...updates, updatedAt: new Date().toISOString() };
+  const shouldBumpSession =
+    updates.passwordHash !== undefined ||
+    updates.isLocked === true ||
+    (updates.role !== undefined && updates.role !== user.role);
+  const nextSessionVersion = shouldBumpSession
+    ? (user.sessionVersion || 1) + 1
+    : user.sessionVersion || 1;
+  const updated: User = {
+    ...user,
+    ...updates,
+    sessionVersion: nextSessionVersion,
+    updatedAt: new Date().toISOString(),
+  };
   if (!(await writePersistentUser(updated))) {
     return updateUser(userId, updates);
   }
@@ -1156,10 +1255,15 @@ export async function getAllUsersForAdminPersistent(forceFresh = false): Promise
     }
   }
 
-  // 2. Fallback to PostgreSQL
+  // 2. Fallback to PostgreSQL — strip passwordHash in SQL & bound rows to prevent 4.5MB Vercel payload limit
   if (await ensureVercelDatabase()) {
     try {
-      const rows = await vercelSql!`SELECT data FROM hiphim_users ORDER BY data->>'createdAt' DESC`;
+      const rows = await vercelSql!`
+        SELECT (data - 'passwordHash') AS data
+        FROM hiphim_users
+        ORDER BY COALESCE(updated_at, 0) DESC, (data->>'createdAt') DESC
+        LIMIT 500
+      `;
       const result = (rows as Array<{ data: User }>).map((row) => toAdminUserDetail(row.data));
       const existingEmails = new Set(result.map((u) => u.email.toLowerCase()));
       const seedUsers = getAllUsersForAdmin().filter((u) => !existingEmails.has(u.email.toLowerCase()));
@@ -1294,7 +1398,12 @@ export async function touchUserActivityPersistent(userId: string): Promise<void>
 
   if (await ensureVercelDatabase()) {
     try {
-      await vercelSql!`UPDATE hiphim_users SET data = jsonb_set(data, '{lastActiveAt}', to_jsonb(${new Date().toISOString()})) WHERE id = ${userId}`;
+      await vercelSql!`
+        UPDATE hiphim_users
+        SET updated_at = ${Date.now()},
+            data = jsonb_set(data, '{lastActiveAt}', to_jsonb(${new Date().toISOString()}::text))
+        WHERE id = ${userId}
+      `;
       return;
     } catch {
       await updatePersistentUser(userId, { lastActiveAt: new Date().toISOString() });

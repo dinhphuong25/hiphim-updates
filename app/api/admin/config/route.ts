@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_SITE_CONFIG, getSiteConfigAsync, saveSiteConfigAsync, type SiteConfig } from "@/lib/site-config";
 import { isAuthorizedAdminRequest } from "@/lib/admin-auth";
 import { syncMaintenanceFlag } from "@/lib/maintenance";
+import { clearMemoryEdgeCache } from "@/lib/kv-cache";
 import { revalidatePath, revalidateTag } from "next/cache";
 
 const ALLOWED_CONFIG_KEYS = new Set(Object.keys(DEFAULT_SITE_CONFIG));
@@ -51,17 +52,21 @@ export async function POST(req: NextRequest) {
       await syncMaintenanceFlag(Boolean(updatedConfig.maintenance?.enabled));
     }
 
-    // Revalidate Next.js pages so changes take effect immediately
+    // Revalidate Next.js pages & caches so changes take effect immediately
+    clearMemoryEdgeCache();
     try {
       revalidatePath("/", "layout");
       revalidatePath("/");
+      revalidatePath("/explore");
+      revalidatePath("/bang-xep-hang");
       revalidatePath("/new-updates");
       revalidatePath("/recently");
       revalidatePath("/favorites");
-      revalidateTag("featured-movies", { expire: 0 });
-      revalidateTag("featured-movie", { expire: 0 });
-      revalidateTag("categories", { expire: 0 });
-      revalidateTag("countries", { expire: 0 });
+      revalidateTag("featured-movies", "max");
+      revalidateTag("featured-movie", "max");
+      revalidateTag("categories", "max");
+      revalidateTag("countries", "max");
+      revalidateTag("rankings", "max");
     } catch (e) {
       console.warn("Revalidate path warning:", e);
     }

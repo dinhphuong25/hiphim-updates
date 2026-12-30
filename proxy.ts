@@ -232,8 +232,8 @@ const SUSPICIOUS_PATTERNS = [
   /\.\.\//, // Directory traversal ../
   /%2e%2e%2f/i, // Encoded ../
   /%00/, // Null byte injection
-  /(?:union\s+all\s+select|union\s+select|select\s+.*\s+from|information_schema|benchmark\s*\(|sleep\s*\()/i, // SQL injection
-  /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/i, // Script injection
+  /(?:union\s+all\s+select|union\s+select|\bselect\s+[\w*,\s]{1,120}\s+from\b|information_schema|benchmark\s*\(|sleep\s*\()/i, // SQL injection
+  /<script\b[^>]{0,200}>/i, // Script injection
   /javascript:/i, // JavaScript URI scheme
   /\b(?:etc\/passwd|etc\/shadow|win\.ini|boot\.ini|proc\/self\/environ)\b/i, // Sensitive local files
 ];
@@ -271,11 +271,21 @@ export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const method = request.method.toUpperCase();
     const userAgent = request.headers.get('user-agent');
-    const ip =
-        request.headers.get('cf-connecting-ip') ||
-        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        request.headers.get('x-real-ip') ||
-        'unknown';
+    const isVercel = Boolean(process.env.VERCEL);
+    const hasCfRay = Boolean(request.headers.get('cf-ray'));
+    const ip = isVercel
+        ? (
+            request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+            request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+            request.headers.get('x-real-ip')?.trim() ||
+            'unknown'
+          )
+        : (
+            (hasCfRay ? request.headers.get('cf-connecting-ip')?.trim() : null) ||
+            request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+            request.headers.get('x-real-ip')?.trim() ||
+            'unknown'
+          );
 
     // 1. Restrict HTTP Methods to standard safe methods (Block TRACE, TRACK, CONNECT)
     const ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -399,7 +409,6 @@ export async function proxy(request: NextRequest) {
     const isMaintenanceActive = 
         process.env.MAINTENANCE_MODE === 'true' || 
         process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true' ||
-        request.headers.get('x-hiphim-maintenance') === '1' ||
         maintenanceCookie === 'true' ||
         (globalThis as any).__HIPHIM_MAINTENANCE__?.enabled === true ||
         (globalThis as any).__HIPHIM_SITE_CONFIG__?.maintenance?.enabled === true;
@@ -416,11 +425,6 @@ export async function proxy(request: NextRequest) {
             const maintenanceUrl = new URL('/maintenance', request.url);
             return NextResponse.redirect(maintenanceUrl, 307);
         }
-    }
-
-    // Tự động chuyển hướng về trang chủ nếu bảo trì đã tắt mà người dùng truy cập /maintenance
-    if (pathname === '/maintenance' && !isMaintenanceActive) {
-        return NextResponse.redirect(new URL('/', request.url), 302);
     }
 
 
@@ -487,9 +491,28 @@ export async function proxy(request: NextRequest) {
         });
 
         if (hasModifiedParams) {
+            if (
+                url.pathname === '/' &&
+                ['typeList', 'typelist', 'category', 'topic', 'country', 'year', 'index'].some((k) =>
+                    url.searchParams.has(k)
+                )
+            ) {
+                url.pathname = '/explore';
+            }
             // Rewrite internally to the normalized clean URL to preserve edge cache hits without a costly 307 round-trip
             return NextResponse.rewrite(url);
         }
+    }
+
+    // Internal rewrite for filtered catalog views on `/` so `app/page.tsx` remains pure Static ISR
+    if (
+        pathname === '/' &&
+        ['typeList', 'typelist', 'category', 'topic', 'country', 'year', 'index'].some((k) =>
+            url.searchParams.has(k)
+        )
+    ) {
+        url.pathname = '/explore';
+        return NextResponse.rewrite(url);
     }
 
     const response = NextResponse.next();
@@ -498,8 +521,7 @@ export async function proxy(request: NextRequest) {
     if (method === 'GET' && !pathname.startsWith('/admin')) {
         const isPublicCacheableApi =
             pathname === '/api/announcement' ||
-            pathname === '/api/rating' ||
-            (pathname === '/api/system/maintenance' && !url.search);
+            pathname === '/api/rating';
 
         if (!pathname.startsWith('/api/') || isPublicCacheableApi) {
             const hasAuthCookie = request.cookies.has('hiphim_user_session') || request.cookies.has('hiphim_admin_session');
@@ -520,7 +542,7 @@ export async function proxy(request: NextRequest) {
     response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.headers.set('X-Permitted-Cross-Domain-Policies', 'none');
     response.headers.set('X-DNS-Prefetch-Control', 'on');
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=(), interest-cohort=(), display-capture=()');
     response.headers.set(
         'Content-Security-Policy',
         "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://player.phimapi.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https: wss: blob:; frame-src 'self' https:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"

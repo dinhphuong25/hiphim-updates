@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { ensureVercelDatabase, vercelSql } from "@/lib/vercel-db";
 import { getD1Database } from "@/lib/d1-db";
-import seedReports from "./seed-reports.json";
 
 export interface MovieReport {
   id: string;
@@ -23,7 +22,10 @@ export interface MovieReport {
 
 const REPORTS_FILE_PATH = path.join(process.cwd(), "data", "reports.json");
 
+const IS_READONLY_FS = Boolean(process.env.VERCEL);
+
 function ensureFileExists() {
+  if (IS_READONLY_FS) return;
   const dir = path.dirname(REPORTS_FILE_PATH);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -34,6 +36,7 @@ function ensureFileExists() {
 }
 
 function readReportsFromFile(): MovieReport[] {
+  if (IS_READONLY_FS) return [];
   try {
     ensureFileExists();
     const data = fs.readFileSync(REPORTS_FILE_PATH, "utf-8");
@@ -45,6 +48,7 @@ function readReportsFromFile(): MovieReport[] {
 }
 
 function writeReportsToFile(reports: MovieReport[]): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureFileExists();
     fs.writeFileSync(REPORTS_FILE_PATH, JSON.stringify(reports, null, 2), "utf-8");
@@ -195,9 +199,54 @@ export async function getReports(limit = 100): Promise<MovieReport[]> {
 
 export async function getUserReports(userEmail: string, userId?: string, limit = 50): Promise<MovieReport[]> {
   const normalizedEmail = (userEmail || "").trim().toLowerCase();
-  const allReports = await getReports(500);
-  
-  return allReports
+
+  const d1 = await getD1Database();
+  if (d1) {
+    try {
+      const { results } = userId
+        ? await d1
+            .prepare(
+              "SELECT data FROM hiphim_reports WHERE LOWER(user_email) = ? OR user_id = ? ORDER BY created_at DESC LIMIT ?"
+            )
+            .bind(normalizedEmail, userId, limit)
+            .all<{ data: string }>()
+        : await d1
+            .prepare("SELECT data FROM hiphim_reports WHERE LOWER(user_email) = ? ORDER BY created_at DESC LIMIT ?")
+            .bind(normalizedEmail, limit)
+            .all<{ data: string }>();
+      if (results) {
+        return results.map((r) => JSON.parse(r.data) as MovieReport);
+      }
+    } catch (err) {
+      console.warn("[D1] Failed to fetch user reports from D1:", err);
+    }
+  }
+
+  const hasDb = await ensureReportsTable();
+  if (hasDb && vercelSql) {
+    try {
+      const rows = userId
+        ? await vercelSql`
+            SELECT data FROM hiphim_reports
+            WHERE LOWER(user_email) = ${normalizedEmail} OR user_id = ${userId}
+            ORDER BY created_at DESC
+            LIMIT ${limit}
+          `
+        : await vercelSql`
+            SELECT data FROM hiphim_reports
+            WHERE LOWER(user_email) = ${normalizedEmail}
+            ORDER BY created_at DESC
+            LIMIT ${limit}
+          `;
+      if (rows) {
+        return rows.map((r: { data: MovieReport }) => r.data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch user reports from DB:", err);
+    }
+  }
+
+  return readReportsFromFile()
     .filter((r) => {
       const emailMatch = r.userEmail && r.userEmail.trim().toLowerCase() === normalizedEmail;
       const idMatch = userId && r.userId === userId;
@@ -238,6 +287,7 @@ export async function getPendingReportsCount(): Promise<number> {
 
 export async function updateReportStatus(id: string, status: "pending" | "resolved"): Promise<boolean> {
   const resolvedAt = status === "resolved" ? Date.now() : null;
+  let updatedInDb = false;
 
   const d1 = await getD1Database();
   if (d1) {
@@ -252,6 +302,7 @@ export async function updateReportStatus(id: string, status: "pending" | "resolv
           .prepare("UPDATE hiphim_reports SET status = ?, resolved_at = ?, data = ? WHERE id = ?")
           .bind(status, resolvedAt, JSON.stringify(report), id)
           .run();
+        updatedInDb = true;
       }
     } catch (err) {
       console.warn("[D1] Failed to update report status in D1:", err);
@@ -261,30 +312,33 @@ export async function updateReportStatus(id: string, status: "pending" | "resolv
   const hasDb = await ensureReportsTable();
   if (hasDb && vercelSql) {
     try {
-      if (resolvedAt) {
-        await vercelSql`
-          UPDATE hiphim_reports 
-          SET status = ${status},
-              resolved_at = ${resolvedAt},
-              data = jsonb_set(
-                jsonb_set(data, '{status}', to_jsonb(${status}::text)),
-                '{resolvedAt}', to_jsonb(${resolvedAt}::bigint)
-              )
-          WHERE id = ${id}
-        `;
-      } else {
-        await vercelSql`
-          UPDATE hiphim_reports 
-          SET status = ${status}, 
-              resolved_at = NULL,
-              data = jsonb_set(data, '{status}', to_jsonb(${status}::text)) - 'resolvedAt'
-          WHERE id = ${id}
-        `;
-      }
+      const rows = resolvedAt
+        ? await vercelSql`
+            UPDATE hiphim_reports 
+            SET status = ${status},
+                resolved_at = ${resolvedAt},
+                data = jsonb_set(
+                  jsonb_set(data, '{status}', to_jsonb(${status}::text)),
+                  '{resolvedAt}', to_jsonb(${resolvedAt}::bigint)
+                )
+            WHERE id = ${id}
+            RETURNING id
+          `
+        : await vercelSql`
+            UPDATE hiphim_reports 
+            SET status = ${status}, 
+                resolved_at = NULL,
+                data = jsonb_set(data, '{status}', to_jsonb(${status}::text)) - 'resolvedAt'
+            WHERE id = ${id}
+            RETURNING id
+          `;
+      if (Array.isArray(rows) && rows.length > 0) updatedInDb = true;
     } catch (err) {
       console.error("Failed to update report status in DB:", err);
     }
   }
+
+  if (IS_READONLY_FS) return updatedInDb;
 
   const reports = readReportsFromFile();
   const target = reports.find((r) => r.id === id);
@@ -298,14 +352,16 @@ export async function updateReportStatus(id: string, status: "pending" | "resolv
     writeReportsToFile(reports);
     return true;
   }
-  return false;
+  return updatedInDb;
 }
 
 export async function deleteReport(id: string): Promise<boolean> {
+  let deletedInDb = false;
   const d1 = await getD1Database();
   if (d1) {
     try {
-      await d1.prepare("DELETE FROM hiphim_reports WHERE id = ?").bind(id).run();
+      const res = await d1.prepare("DELETE FROM hiphim_reports WHERE id = ?").bind(id).run();
+      if ((res as { meta?: { changes?: number } })?.meta?.changes) deletedInDb = true;
     } catch (err) {
       console.warn("[D1] Failed to delete report from D1:", err);
     }
@@ -314,11 +370,14 @@ export async function deleteReport(id: string): Promise<boolean> {
   const hasDb = await ensureReportsTable();
   if (hasDb && vercelSql) {
     try {
-      await vercelSql`DELETE FROM hiphim_reports WHERE id = ${id}`;
+      const rows = await vercelSql`DELETE FROM hiphim_reports WHERE id = ${id} RETURNING id`;
+      if (Array.isArray(rows) && rows.length > 0) deletedInDb = true;
     } catch (err) {
       console.error("Failed to delete report from DB:", err);
     }
   }
+
+  if (IS_READONLY_FS) return deletedInDb;
 
   const reports = readReportsFromFile();
   const filtered = reports.filter((r) => r.id !== id);
@@ -326,5 +385,93 @@ export async function deleteReport(id: string): Promise<boolean> {
     writeReportsToFile(filtered);
     return true;
   }
-  return false;
+  return deletedInDb;
+}
+
+export async function resolveAllPendingReportsPersistent(): Promise<number> {
+  const resolvedAt = Date.now();
+  const d1 = await getD1Database();
+  if (d1) {
+    try {
+      const { results } = await d1
+        .prepare("SELECT id, data FROM hiphim_reports WHERE status = 'pending'")
+        .all<{ id: string; data: string }>();
+      if (results && results.length > 0) {
+        const stmts = results.map((row) => {
+          const parsed = JSON.parse(row.data) as MovieReport;
+          parsed.status = "resolved";
+          parsed.resolvedAt = resolvedAt;
+          return d1
+            .prepare("UPDATE hiphim_reports SET status = 'resolved', resolved_at = ?, data = ? WHERE id = ?")
+            .bind(resolvedAt, JSON.stringify(parsed), row.id);
+        });
+        await d1.batch(stmts);
+        return results.length;
+      }
+    } catch (err) {
+      console.warn("[D1] Batch resolve pending reports failed:", err);
+    }
+  }
+
+  const hasDb = await ensureReportsTable();
+  if (hasDb && vercelSql) {
+    try {
+      const rows = await vercelSql`
+        UPDATE hiphim_reports
+        SET status = 'resolved',
+            resolved_at = ${resolvedAt},
+            data = jsonb_set(
+              jsonb_set(data, '{status}', '"resolved"'::jsonb),
+              '{resolvedAt}', to_jsonb(${resolvedAt}::bigint)
+            )
+        WHERE status = 'pending'
+        RETURNING id
+      `;
+      return Array.isArray(rows) ? rows.length : 0;
+    } catch (err) {
+      console.error("Batch resolve pending reports failed:", err);
+    }
+  }
+
+  if (IS_READONLY_FS) return 0;
+  const reports = readReportsFromFile();
+  let count = 0;
+  for (const r of reports) {
+    if (r.status === "pending") {
+      r.status = "resolved";
+      r.resolvedAt = resolvedAt;
+      count++;
+    }
+  }
+  if (count > 0) writeReportsToFile(reports);
+  return count;
+}
+
+export async function clearAllResolvedReportsPersistent(): Promise<number> {
+  const d1 = await getD1Database();
+  if (d1) {
+    try {
+      const res = await d1.prepare("DELETE FROM hiphim_reports WHERE status = 'resolved'").run();
+      return Number((res as { meta?: { changes?: number } })?.meta?.changes || 0);
+    } catch (err) {
+      console.warn("[D1] Batch delete resolved reports failed:", err);
+    }
+  }
+
+  const hasDb = await ensureReportsTable();
+  if (hasDb && vercelSql) {
+    try {
+      const rows = await vercelSql`DELETE FROM hiphim_reports WHERE status = 'resolved' RETURNING id`;
+      return Array.isArray(rows) ? rows.length : 0;
+    } catch (err) {
+      console.error("Batch delete resolved reports failed:", err);
+    }
+  }
+
+  if (IS_READONLY_FS) return 0;
+  const reports = readReportsFromFile();
+  const remaining = reports.filter((r) => r.status !== "resolved");
+  const removed = reports.length - remaining.length;
+  if (removed > 0) writeReportsToFile(remaining);
+  return removed;
 }

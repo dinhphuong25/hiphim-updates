@@ -8,7 +8,7 @@ import {
   PENDING_REGISTRATION_COOKIE_NAME,
 } from "@/lib/user-token";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { checkCooldown, setCooldown } from "@/lib/auth-rate-limit";
+import { checkCooldown, getClientIp, setCooldown } from "@/lib/auth-rate-limit";
 
 const REGISTER_COOLDOWN_MS = 60 * 1000;
 
@@ -18,10 +18,7 @@ export async function POST(request: Request) {
     const { email, password, name, turnstileToken } = body;
 
     // Enforce Cloudflare Turnstile when TURNSTILE_SECRET_KEY is configured
-    const clientIp =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      undefined;
+    const clientIp = getClientIp(request);
 
     const cfCheck = await verifyTurnstileToken(turnstileToken, clientIp);
     if (!cfCheck.success) {

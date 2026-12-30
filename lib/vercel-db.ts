@@ -8,7 +8,6 @@ export function getDatabaseUrl(): string {
   )?.trim();
   if (primary) return primary;
 
-  // Tự động tìm bất kỳ biến môi trường nào chứa chuỗi postgresql://
   for (const [, val] of Object.entries(process.env)) {
     if (typeof val === "string" && val.trim().startsWith("postgresql://")) {
       return val.trim();
@@ -32,8 +31,8 @@ export function getVercelSql() {
 }
 
 /**
- * Dynamic Proxy for vercelSql so that every SQL query dynamically evaluates neon(getDatabaseUrl())
- * without failing on Worker isolate cold starts or when DATABASE_URL is absent (D1-only mode).
+ * Dynamic Proxy for vercelSql so every SQL query evaluates neon(getDatabaseUrl())
+ * without failing when DATABASE_URL is absent in local dev or Cloudflare D1 mode.
  */
 export const vercelSql: any = new Proxy(
   function () {},
@@ -55,13 +54,12 @@ export const vercelSql: any = new Proxy(
   }
 );
 
-let hasCreatedIndex = false;
 let _dbAvailable: boolean | null = null;
 let _lastCheckTime = 0;
 
 /**
- * Super-fast check: returns true only if database connection is configured and responsive.
- * Gracefully falls back to local JSON storage if PostgreSQL is down or unauthenticated.
+ * Fast availability check without an extra `SELECT 1` network roundtrip on Vercel HTTP serverless driver.
+ * Every caller already wraps individual queries in try/catch with graceful fallback.
  */
 export async function ensureVercelDatabase(): Promise<boolean> {
   const url = getDatabaseUrl();
@@ -69,8 +67,13 @@ export async function ensureVercelDatabase(): Promise<boolean> {
   const sql = getVercelSql();
   if (!sql) return false;
 
+  // On Vercel with Neon HTTP driver, skip redundant `SELECT 1` ping roundtrip
+  if (process.env.VERCEL) {
+    return true;
+  }
+
   const now = Date.now();
-  if (_dbAvailable !== null && now - _lastCheckTime < 30_000) {
+  if (_dbAvailable !== null && now - _lastCheckTime < 300_000) {
     return _dbAvailable;
   }
 
@@ -78,20 +81,14 @@ export async function ensureVercelDatabase(): Promise<boolean> {
     await sql`SELECT 1`;
     _dbAvailable = true;
     _lastCheckTime = now;
+    return true;
   } catch (err: any) {
     _dbAvailable = false;
     _lastCheckTime = now;
-    console.warn("[Database] PostgreSQL connection failed, falling back to local file storage:", err?.message || err);
+    console.warn(
+      "[Database] PostgreSQL connection failed, falling back to local file storage:",
+      err?.message || err
+    );
     return false;
   }
-
-  if (!hasCreatedIndex) {
-    hasCreatedIndex = true;
-    (async () => {
-      try {
-        await sql`CREATE INDEX IF NOT EXISTS hiphim_users_id_idx ON hiphim_users (id)`;
-      } catch {}
-    })();
-  }
-  return true;
 }

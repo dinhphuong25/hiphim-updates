@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isPinnedHero } from "@/lib/pinned-movies";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import { useIsFavorite, toggleFavoriteStandalone } from "@/hooks/useLocalStorage";
 import { useUserAuth } from "@/context/user-auth-context";
 import { getMovieImageCandidates } from "@/lib/image-helper";

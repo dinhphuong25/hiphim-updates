@@ -7,12 +7,15 @@ CREATE TABLE IF NOT EXISTS hiphim_users (
   updated_at BIGINT
 );
 CREATE INDEX IF NOT EXISTS hiphim_users_id_idx ON hiphim_users (id);
+CREATE INDEX IF NOT EXISTS idx_hiphim_users_updated ON hiphim_users (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hiphim_users_created ON hiphim_users ((data->>'createdAt') DESC);
 
 CREATE TABLE IF NOT EXISTS hiphim_pending_registrations (
   email TEXT PRIMARY KEY,
   data JSONB NOT NULL,
   expires_at BIGINT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_hiphim_pending_expires ON hiphim_pending_registrations (expires_at);
 
 CREATE TABLE IF NOT EXISTS hiphim_ratings (
   slug TEXT PRIMARY KEY,
@@ -21,6 +24,7 @@ CREATE TABLE IF NOT EXISTS hiphim_ratings (
   updated_at BIGINT NOT NULL DEFAULT 0,
   data JSONB
 );
+CREATE INDEX IF NOT EXISTS idx_hiphim_ratings_updated ON hiphim_ratings (updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS hiphim_rating_votes (
   slug TEXT NOT NULL,
@@ -48,6 +52,7 @@ CREATE TABLE IF NOT EXISTS hiphim_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_created ON hiphim_reports (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_status ON hiphim_reports (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hiphim_reports_slug ON hiphim_reports (movie_slug);
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_user_email ON hiphim_reports (user_email, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hiphim_reports_user_id ON hiphim_reports (user_id, created_at DESC);
 
@@ -75,6 +80,7 @@ CREATE TABLE IF NOT EXISTS hiphim_rate_limits (
   reset_at BIGINT NOT NULL DEFAULT 0,
   lock_until BIGINT NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS idx_hiphim_rate_limits_reset ON hiphim_rate_limits (reset_at);
 
 CREATE TABLE IF NOT EXISTS hiphim_ads_stats (
   id TEXT PRIMARY KEY,

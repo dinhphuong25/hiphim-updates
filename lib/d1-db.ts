@@ -110,11 +110,16 @@ export async function ensureD1Tables(db: D1Database): Promise<void> {
   }
 }
 
+let _d1Unavailable = false;
+
 /**
  * Dynamically resolves the Cloudflare D1 database instance when running on Cloudflare Workers.
- * Does NOT run DDL schema initialization on every cold start to preserve Worker CPU limits.
+ * Short-circuits immediately in 0ms on Vercel or once D1 absence is confirmed.
  */
 export async function getD1Database(): Promise<D1Database | null> {
+  if (process.env.VERCEL || _d1Unavailable) {
+    return null;
+  }
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const context = await getCloudflareContext({ async: true });
@@ -122,8 +127,10 @@ export async function getD1Database(): Promise<D1Database | null> {
     if (db && typeof db.prepare === "function") {
       return db;
     }
+    _d1Unavailable = true;
     return null;
   } catch {
+    _d1Unavailable = true;
     return null;
   }
 }

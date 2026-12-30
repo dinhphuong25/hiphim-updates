@@ -9,6 +9,7 @@ import {
 } from "@/lib/auto-repair";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   const isAuthorized = await isAuthorizedAdminRequest(req);

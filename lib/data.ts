@@ -1,8 +1,9 @@
+import { unstable_cache } from "next/cache";
 import PhimApi from "@/libs/phimapi.com";
-import { getSiteConfig } from "@/lib/site-config";
+import { getSiteConfigAsync } from "@/lib/site-config";
 import { filterHiddenMovies } from "@/lib/hidden-movies";
 import { withEdgeCache } from "@/lib/kv-cache";
-import { HERO_PRIORITY_SLUGS, PINNED_HERO_SLUG, orderHeroMovies } from "@/lib/pinned-movies";
+import { HERO_PRIORITY_SLUGS, orderHeroMovies } from "@/lib/pinned-movies";
 
 export const TRENDING_FEATURED_SLUGS = [
   "nguoi-nhen-khoi-dau-moi",
@@ -16,14 +17,32 @@ export const TRENDING_FEATURED_SLUGS = [
 
 const api = new PhimApi();
 
-function withMemCache<T>(
+function withVercelAndMemCache<T>(
   key: string,
   ttlMs: number,
+  tags: string[],
   fetcher: () => Promise<T>,
-  isEmpty?: (val: T) => boolean,
-  useKv: boolean = false
+  isEmpty?: (val: T) => boolean
 ): Promise<T> {
-  return withEdgeCache(key, ttlMs, fetcher, isEmpty, 12, useKv);
+  const revalidateSeconds = Math.max(60, Math.round(ttlMs / 1000));
+  const dataCachedFetcher = unstable_cache(fetcher, ["hiphim-data-v2", key], {
+    revalidate: revalidateSeconds,
+    tags,
+  });
+  return withEdgeCache(
+    key,
+    ttlMs,
+    async () => {
+      try {
+        return await dataCachedFetcher();
+      } catch {
+        return await fetcher();
+      }
+    },
+    isEmpty,
+    12,
+    false
+  );
 }
 
 /** Ultra-slim card payload specifically for Homepage RSC serialization */
@@ -85,22 +104,60 @@ function slimHeroMovie(m: any): any {
   };
 }
 
-/** Categories cached 24h (Global KV backed) */
+function slimRankingMovie(m: any): RankingMovieItem {
+  return {
+    _id: String(m?._id || m?.slug || ""),
+    slug: String(m?.slug || ""),
+    name: String(m?.name || ""),
+    origin_name: m?.origin_name,
+    thumb_url: m?.thumb_url,
+    poster_url: m?.poster_url,
+    year: m?.year,
+    quality: m?.quality,
+    time: m?.time,
+    episode_current: m?.episode_current,
+    lang: m?.lang,
+    type: m?.type,
+    view: typeof m?.view === "number" ? m.view : undefined,
+    category: Array.isArray(m?.category)
+      ? m.category.slice(0, 3).map((c: any) => ({ name: c?.name, slug: c?.slug }))
+      : undefined,
+    country: Array.isArray(m?.country)
+      ? m.country.slice(0, 2).map((c: any) => ({ name: c?.name, slug: c?.slug }))
+      : undefined,
+    tmdb: m?.tmdb?.vote_average ? { vote_average: m.tmdb.vote_average, type: m.tmdb.type } : undefined,
+    imdb: m?.imdb?.vote_average ? { vote_average: m.imdb.vote_average } : undefined,
+  };
+}
+
+/** Categories cached 24h (Vercel Data Cache + L1 Memory) */
 export const getCachedCategories = () =>
-  withMemCache("categories", 86400_000, () => api.listCategories(), undefined, true);
+  withVercelAndMemCache(
+    "categories-v2",
+    86400_000,
+    ["categories"],
+    () => api.listCategories(),
+    (val) => !Array.isArray(val) || val.length === 0
+  );
 
-/** Countries cached 24h (Global KV backed) */
+/** Countries cached 24h (Vercel Data Cache + L1 Memory) */
 export const getCachedCountries = () =>
-  withMemCache("countries", 86400_000, () => api.listCountries(), undefined, true);
+  withVercelAndMemCache(
+    "countries-v2",
+    86400_000,
+    ["countries"],
+    () => api.listCountries(),
+    (val) => !Array.isArray(val) || val.length === 0
+  );
 
-/** Multiple Featured movies cached 30m with full detailed metadata (Global KV backed) */
+/** Multiple Featured movies cached 30m with full detailed metadata */
 export const getCachedFeaturedMovies = async () => {
   let slugs = TRENDING_FEATURED_SLUGS;
   let autoPin = true;
   let autoPinLimit = 5;
 
   try {
-    const config = getSiteConfig();
+    const config = await getSiteConfigAsync();
     if (config.featuredSlugs && config.featuredSlugs.length > 0) {
       slugs = config.featuredSlugs;
     }
@@ -112,42 +169,49 @@ export const getCachedFeaturedMovies = async () => {
     }
   } catch {}
 
-  const memKey = `featured-v12:${slugs.join(",")}:${autoPin}:${autoPinLimit}`;
-  return withMemCache(memKey, 1800_000, async () => {
-    try {
-      // Avoid sequential waterfall against getCachedNewUpdates when curated slugs already fill the hero
-      let extraSlugs: string[] = [];
-      if (autoPin && slugs.length < 6) {
-        try {
-          const newMovies = await getCachedNewUpdates();
-          if (Array.isArray(newMovies) && newMovies.length > 0) {
-            extraSlugs = newMovies
-              .map((m: any) => m?.slug)
-              .filter((s: string) => Boolean(s) && !slugs.includes(s))
-              .slice(0, autoPinLimit);
-          }
-        } catch {}
+  const memKey = `featured-v13:${slugs.join(",")}:${autoPin}:${autoPinLimit}`;
+  return withVercelAndMemCache(
+    memKey,
+    1800_000,
+    ["featured-movies", "featured-movie", "movies"],
+    async () => {
+      try {
+        let extraSlugs: string[] = [];
+        if (autoPin && slugs.length < 6) {
+          try {
+            const newMovies = await getCachedNewUpdates();
+            if (Array.isArray(newMovies) && newMovies.length > 0) {
+              extraSlugs = newMovies
+                .map((m: any) => m?.slug)
+                .filter((s: string) => Boolean(s) && !slugs.includes(s))
+                .slice(0, autoPinLimit);
+            }
+          } catch {}
+        }
+
+        const combinedSlugs = Array.from(
+          new Set([...HERO_PRIORITY_SLUGS, ...slugs, ...extraSlugs])
+        ).slice(0, 7);
+
+        const results = await Promise.allSettled(
+          combinedSlugs.map((slug) => api.get(slug))
+        );
+        const movies = orderHeroMovies(
+          results
+            .filter(
+              (r): r is PromiseFulfilledResult<{ movie: any; server: any[] }> =>
+                r.status === "fulfilled" && Boolean(r.value?.movie)
+            )
+            .map((r) => r.value.movie)
+        );
+
+        return movies.length > 0 ? filterHiddenMovies(movies).map(slimHeroMovie) : [];
+      } catch {
+        return [];
       }
-
-      // Pinned headliners always lead the hero, followed by curated + auto-pinned titles
-      const combinedSlugs = Array.from(
-        new Set([...HERO_PRIORITY_SLUGS, ...slugs, ...extraSlugs])
-      ).slice(0, 7);
-
-      const results = await Promise.allSettled(
-        combinedSlugs.map((slug) => api.get(slug))
-      );
-      const movies = orderHeroMovies(
-        results
-          .filter((r): r is PromiseFulfilledResult<{ movie: any; server: any[] }> => r.status === "fulfilled" && Boolean(r.value?.movie))
-          .map((r) => r.value.movie)
-      );
-
-      return movies.length > 0 ? filterHiddenMovies(movies).map(slimHeroMovie) : [];
-    } catch {
-      return [];
-    }
-  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
+    },
+    (val) => !Array.isArray(val) || val.length === 0
+  );
 };
 
 /** Single featured movie fallback */
@@ -156,27 +220,39 @@ export const getCachedFeaturedMovie = async () => {
   return movies[0] || null;
 };
 
-/** New updates cached 5 minutes (Global KV backed, matches ISR revalidate=300) */
+/** New updates cached 5 minutes */
 export const getCachedNewUpdates = () =>
-  withMemCache("new-updates-v7", 300_000, async () => {
-    try {
-      const [movies] = await api.newAddingMultiPage(2, 24);
-      return filterHiddenMovies((movies as any[]) ?? []).slice(0, 24).map(slimCardMovie);
-    } catch {
-      return [];
-    }
-  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
+  withVercelAndMemCache(
+    "new-updates-v8",
+    300_000,
+    ["new-updates", "movies"],
+    async () => {
+      try {
+        const [movies] = await api.newAddingMultiPage(2, 24);
+        return filterHiddenMovies((movies as any[]) ?? []).slice(0, 24).map(slimCardMovie);
+      } catch {
+        return [];
+      }
+    },
+    (val) => !Array.isArray(val) || val.length === 0
+  );
 
-/** Topic movies cached 1h (Global KV backed) */
+/** Topic movies cached 1h */
 export const getCachedTopicMovies = (slug: string, limit: number = 12) =>
-  withMemCache(`topic-movies-v3:${slug}:${limit}`, 3600_000, async () => {
-    try {
-      const items = await api.getTopicItems(slug, limit);
-      return filterHiddenMovies(items || []).map(slimCardMovie);
-    } catch {
-      return [];
-    }
-  }, (val) => !Array.isArray(val) || !val.some((m: any) => m?.slug === PINNED_HERO_SLUG), true);
+  withVercelAndMemCache(
+    `topic-movies-v4:${slug}:${limit}`,
+    3600_000,
+    ["topic-movies", "movies"],
+    async () => {
+      try {
+        const items = await api.getTopicItems(slug, limit);
+        return filterHiddenMovies(items || []).map(slimCardMovie);
+      } catch {
+        return [];
+      }
+    },
+    (val) => !Array.isArray(val) || val.length === 0
+  );
 
 export type RankingPeriod = "day" | "week" | "month" | "views" | "rating";
 
@@ -217,74 +293,72 @@ export interface AllRankingsData {
   rating: RankingMovieItem[];
 }
 
-/** All 5 Rankings cached for 15 minutes */
+/** All 5 Rankings cached for 15 minutes with slimmed RSC payload */
 export const getCachedAllRankings = (): Promise<AllRankingsData> =>
-  withMemCache(
-    "all-rankings-v1",
+  withVercelAndMemCache(
+    "all-rankings-v2",
     900_000,
+    ["rankings", "movies"],
     async (): Promise<AllRankingsData> => {
-    try {
-      const [
-        [newItems],
-        [boViews],
-        [leViews],
-        [chieuRap],
-        featured,
-      ] = await Promise.all([
-        api.newAdding(1).catch(() => [[], null]),
-        api.getFilteredList({ typeList: "phim-bo", sortField: "view", sortType: "desc", limit: 20 }).catch(() => [[], null]),
-        api.getFilteredList({ typeList: "phim-le", sortField: "view", sortType: "desc", limit: 20 }).catch(() => [[], null]),
-        api.getFilteredList({ typeList: "phim-chieu-rap", sortField: "modified.time", sortType: "desc", limit: 16 }).catch(() => [[], null]),
-        getCachedFeaturedMovies().catch(() => []),
-      ]);
+      try {
+        const [[newItems], [boViews], [leViews], [chieuRap], featured] = await Promise.all([
+          api.newAdding(1).catch(() => [[], null]),
+          api
+            .getFilteredList({ typeList: "phim-bo", sortField: "view", sortType: "desc", limit: 20 })
+            .catch(() => [[], null]),
+          api
+            .getFilteredList({ typeList: "phim-le", sortField: "view", sortType: "desc", limit: 20 })
+            .catch(() => [[], null]),
+          api
+            .getFilteredList({
+              typeList: "phim-chieu-rap",
+              sortField: "modified.time",
+              sortType: "desc",
+              limit: 16,
+            })
+            .catch(() => [[], null]),
+          getCachedFeaturedMovies().catch(() => []),
+        ]);
 
-      const safeNew = newItems || [];
-      const safeBo = boViews || [];
-      const safeLe = leViews || [];
-      const safeRap = chieuRap || [];
-      const safeFeat = featured || [];
+        const safeNew = filterHiddenMovies(newItems || []);
+        const safeBo = filterHiddenMovies(boViews || []);
+        const safeLe = filterHiddenMovies(leViews || []);
+        const safeRap = filterHiddenMovies(chieuRap || []);
+        const safeFeat = filterHiddenMovies(featured || []);
 
-      const dedupe = (items: any[]): RankingMovieItem[] => {
-        const seen = new Set<string>();
-        const res: RankingMovieItem[] = [];
-        for (const item of items) {
-          if (item?.slug && !seen.has(item.slug)) {
-            seen.add(item.slug);
-            res.push(item);
+        const dedupe = (items: any[]): RankingMovieItem[] => {
+          const seen = new Set<string>();
+          const res: RankingMovieItem[] = [];
+          for (const item of items) {
+            if (item?.slug && !seen.has(item.slug)) {
+              seen.add(item.slug);
+              res.push(slimRankingMovie(item));
+            }
           }
-        }
-        return res;
-      };
+          return res;
+        };
 
-      // 1. Top Lượt Xem
-      const viewsList = dedupe([...safeBo, ...safeLe, ...safeRap]);
+        const viewsList = dedupe([...safeBo, ...safeLe, ...safeRap]);
+        const allForRating = dedupe([...viewsList, ...safeNew, ...safeFeat]);
+        const ratingList = [...allForRating]
+          .filter((m) => (m.tmdb?.vote_average || 0) >= 6.5 || (m.imdb?.vote_average || 0) >= 6.5)
+          .sort((a, b) => {
+            const scoreB = b.tmdb?.vote_average || b.imdb?.vote_average || 0;
+            const scoreA = a.tmdb?.vote_average || a.imdb?.vote_average || 0;
+            return scoreB - scoreA;
+          });
 
-      // 2. Top Đánh Giá: sorted by tmdb.vote_average desc
-      const allForRating = dedupe([...viewsList, ...safeNew, ...safeFeat]);
-      const ratingList = [...allForRating]
-        .filter((m) => (m.tmdb?.vote_average || 0) >= 6.5 || (m.imdb?.vote_average || 0) >= 6.5)
-        .sort((a, b) => {
-          const scoreB = b.tmdb?.vote_average || b.imdb?.vote_average || 0;
-          const scoreA = a.tmdb?.vote_average || a.imdb?.vote_average || 0;
-          return scoreB - scoreA;
-        });
+        const dayList = dedupe([...safeFeat, ...safeNew, ...safeRap]);
+        const weekList = dedupe([...safeRap, ...safeBo.slice(0, 10), ...safeLe.slice(0, 10), ...safeFeat]);
+        const monthList = dedupe([...safeBo, ...safeRap, ...safeLe]);
 
-      // 3. Top Phim Ngày: featured blockbusters + today's latest updates
-      const dayList = dedupe([...safeFeat, ...safeNew, ...safeRap]);
-
-      // 4. Top Phim Tuần: top series & movies with strong activity
-      const weekList = dedupe([...safeRap, ...safeBo.slice(0, 10), ...safeLe.slice(0, 10), ...safeFeat]);
-
-      // 5. Top Phim Tháng: popular cinema & major series
-      const monthList = dedupe([...safeBo, ...safeRap, ...safeLe]);
-
-      return {
-        day: dayList.slice(0, 20),
-        week: weekList.slice(0, 20),
-        month: monthList.slice(0, 20),
-        views: viewsList.slice(0, 20),
-        rating: ratingList.slice(0, 20),
-      };
+        return {
+          day: dayList.slice(0, 20),
+          week: weekList.slice(0, 20),
+          month: monthList.slice(0, 20),
+          views: viewsList.slice(0, 20),
+          rating: ratingList.slice(0, 20),
+        };
       } catch (err) {
         console.error("Failed to fetch rankings:", err);
         return { day: [], week: [], month: [], views: [], rating: [] };
@@ -319,11 +393,12 @@ export const getCachedFilteredMovies = async (params: {
     limit = 20,
   } = params;
 
-  const cacheKey = `filter_${typeList || ""}_${category || ""}_${topic || ""}_${country || ""}_${year || ""}_p${page}_sf${sortField}_st${sortType}_l${limit}`;
+  const cacheKey = `filter_v2_${typeList || ""}_${category || ""}_${topic || ""}_${country || ""}_${year || ""}_p${page}_sf${sortField}_st${sortType}_l${limit}`;
 
-  return withMemCache(
+  return withVercelAndMemCache(
     cacheKey,
     600_000,
+    ["movies"],
     async () => {
       try {
         let rawItems: any[] = [];
@@ -372,4 +447,3 @@ export const getCachedFilteredMovies = async (params: {
     (val) => !val || val.items.length === 0
   );
 };
-

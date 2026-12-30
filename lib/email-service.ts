@@ -223,7 +223,7 @@ async function getSmtpCredentials(): Promise<{ user: string; pass: string }> {
     ""
   ).replace(/\s+/g, "").trim();
 
-  if (!user || !pass) {
+  if ((!user || !pass) && !process.env.VERCEL) {
     try {
       const { getCloudflareContext } = await import("@opennextjs/cloudflare");
       const ctx = await getCloudflareContext({ async: true });
@@ -240,7 +240,7 @@ async function getSmtpCredentials(): Promise<{ user: string; pass: string }> {
 
 async function resolveResendApiKey(): Promise<string> {
   const key = getResendApiKey();
-  if (key) return key;
+  if (key || process.env.VERCEL) return key;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const ctx = await getCloudflareContext({ async: true });
@@ -291,48 +291,7 @@ async function sendEmailTransport(
 
   const { user: gmailUser, pass: gmailPass } = await getSmtpCredentials();
 
-  // 2. Try worker-mailer (Cloudflare native TCP sockets on port 465 / 587)
-  if (gmailUser && gmailPass) {
-    const workerMailerConfigs = [
-      { port: 465, secure: true, startTls: false },
-      { port: 587, secure: false, startTls: true },
-    ];
-
-    for (const cfg of workerMailerConfigs) {
-      try {
-        const { WorkerMailer } = await import("worker-mailer");
-        const mailer = await WorkerMailer.connect({
-          host: "smtp.gmail.com",
-          port: cfg.port,
-          secure: cfg.secure,
-          startTls: cfg.startTls,
-          credentials: {
-            username: gmailUser,
-            password: gmailPass,
-          },
-          authType: ["login", "plain"],
-          socketTimeoutMs: 15000,
-          responseTimeoutMs: 15000,
-        });
-
-        await mailer.send({
-          from: { name: "Hi Phim", email: gmailUser },
-          to: toEmail,
-          subject,
-          html: htmlContent,
-          text: textContent,
-        });
-
-        await mailer.close().catch(() => {});
-        console.log(`[WORKER-MAILER SUCCESS] Sent email to ${toEmail} via port ${cfg.port}`);
-        return { success: true, devMode: false };
-      } catch (wmErr: any) {
-        console.warn(`[WORKER-MAILER WARN] Port ${cfg.port} failed:`, wmErr?.message || wmErr);
-      }
-    }
-  }
-
-  // 3. Fallback to standard Nodemailer (Node.js runtime / Vercel / dev)
+  // 2. Fallback to standard Nodemailer (Node.js runtime / Vercel / dev)
   if (gmailUser && gmailPass) {
     try {
       const nodemailer = await import("nodemailer");

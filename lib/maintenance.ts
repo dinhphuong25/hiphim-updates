@@ -120,6 +120,7 @@ export async function computeBypassCookieValue(secret: string): Promise<string> 
 }
 
 async function getKvNamespace(): Promise<{ put(k: string, v: string): Promise<void> } | null> {
+  if (process.env.VERCEL) return null;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const ctx = await getCloudflareContext({ async: true });

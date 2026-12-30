@@ -3,7 +3,7 @@ import { verifyAndResetPasswordPersistent } from "@/lib/user-store";
 import { createUserSessionToken, USER_COOKIE_NAME } from "@/lib/user-token";
 import { createSessionToken, ADMIN_COOKIE_NAME } from "@/lib/admin-auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { beginAttempt, clearAttemptLockout, lockAttempts } from "@/lib/auth-rate-limit";
+import { beginAttempt, clearAttemptLockout, getClientIp, lockAttempts } from "@/lib/auth-rate-limit";
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -13,10 +13,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { email, otp, newPassword, turnstileToken } = body;
 
-    const clientIp =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      undefined;
+    const clientIp = getClientIp(request);
     const cfCheck = await verifyTurnstileToken(turnstileToken, clientIp);
     if (!cfCheck.success) {
       return NextResponse.json(
@@ -77,6 +74,7 @@ export async function POST(request: NextRequest) {
       avatar: user.avatar,
       role: user.role || "user",
       isVerified: user.isVerified,
+      sessionVersion: user.sessionVersion || 1,
     });
 
     const response = NextResponse.json({

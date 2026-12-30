@@ -9,16 +9,11 @@ import {
   deleteReport,
 } from "@/lib/report-store";
 import { verifyUserSessionToken, USER_COOKIE_NAME } from "@/lib/user-token";
-
-// In-memory rate limiting map for user reports (prevents spam: max 4 reports per minute per IP/account)
-const reportRateLimit = new Map<string, { count: number; resetTime: number }>();
+import { beginAttempt, getClientIp } from "@/lib/auth-rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get("cf-connecting-ip") ||
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown";
+    const ip = getClientIp(req);
 
     const body = await req.json();
 
@@ -61,19 +56,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rateKey = userEmail ? `user_${userEmail.toLowerCase()}` : `ip_${ip}`;
-    const now = Date.now();
-    const rate = reportRateLimit.get(rateKey);
-    if (rate && rate.resetTime > now) {
-      if (rate.count >= 4) {
-        return NextResponse.json(
-          { success: false, error: "Bạn đã gửi báo lỗi quá thường xuyên. Vui lòng chờ 1 phút rồi thử lại." },
-          { status: 429 }
-        );
-      }
-      rate.count += 1;
-    } else {
-      reportRateLimit.set(rateKey, { count: 1, resetTime: now + 60000 });
+    const rateKey = userEmail ? `report:user:${userEmail.toLowerCase()}` : `report:ip:${ip}`;
+    const rate = await beginAttempt(rateKey, 4, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Bạn đã gửi báo lỗi quá thường xuyên. Vui lòng chờ 1 phút rồi thử lại." },
+        { status: 429 }
+      );
     }
 
     if (!movieSlug || !movieName || !issueType) {

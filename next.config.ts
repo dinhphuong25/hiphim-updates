@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "img.phimapi.com", pathname: "/**" },
       { protocol: "https", hostname: "phim.nguonc.com", pathname: "/**" },
       { protocol: "https", hostname: "*.nguonc.com", pathname: "/**" },
+      { protocol: "https", hostname: "images.unsplash.com", pathname: "/**" },
     ],
     formats: ["image/avif", "image/webp"],
     qualities: [50, 70, 75, 80, 85],
@@ -44,16 +45,12 @@ const nextConfig: NextConfig = {
     optimizePackageImports: [
       "lucide-react",
       "@radix-ui/react-dialog",
-      "@radix-ui/react-dropdown-menu",
       "@radix-ui/react-select",
       "@radix-ui/react-slider",
-      "@radix-ui/react-tooltip",
-      "@radix-ui/react-popover",
       "@radix-ui/react-tabs",
       "clsx",
       "tailwind-merge",
       "sonner",
-      "date-fns",
     ],
     staticGenerationRetryCount: 1,
     staleTimes: {
@@ -100,9 +97,9 @@ const nextConfig: NextConfig = {
       {
         source: "/api/system/maintenance",
         headers: [
-          { key: "Cache-Control", value: "public, s-maxage=600, max-age=60, stale-while-revalidate=3600" },
-          { key: "CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
-          { key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=600, stale-while-revalidate=3600" },
+          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" },
+          { key: "CDN-Cache-Control", value: "no-store" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "no-store" },
         ],
       },
       {
@@ -158,9 +155,9 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value:
-              "camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=(), display-capture=()",
+              "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=(), interest-cohort=(), display-capture=()",
           },
-          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
           {
             key: "Content-Security-Policy",

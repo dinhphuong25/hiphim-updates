@@ -9,7 +9,9 @@ import { MovieStructuredData, BreadcrumbStructuredData } from "@/components/seo/
 import MovieDetailView from "@/components/movie/movie-detail-view";
 import { MovieDetailClientRescue, TrueNotFoundCard } from "@/components/movie/movie-client-rescue";
 
-// Request-level memoization via React cache() — avoids double JSON serialization on Cloudflare Workers
+export const revalidate = 1800;
+
+// Request-level memoization via React cache()
 const getMovie = cache(async (slug: string) => {
   const api = new PhimApi();
   return api.get(slug);
@@ -21,9 +23,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     notFound();
   }
 
-  const isAdmin = await isServerAdmin();
+  const isVnSlug = isVietnameseSlug(slug);
+  const isHiddenDefault = isSlugHidden(slug, { isAdmin: false });
+  const isAdmin = isVnSlug || isHiddenDefault ? await isServerAdmin() : false;
 
-  if (!isAdmin && isVietnameseSlug(slug)) {
+  if (!isAdmin && isVnSlug) {
     return {
       title: "Thông Báo Bản Quyền Điện Ảnh Việt Nam - Hi Phim",
       description: "Hi Phim không phát sóng phim Việt Nam nhằm tôn trọng và bảo vệ bản quyền điện ảnh nước nhà.",
@@ -63,9 +67,11 @@ export default async function PhimDetailPage({ params }: { params: Promise<{ slu
     notFound();
   }
 
-  const isAdmin = await isServerAdmin();
+  const isVnSlug = isVietnameseSlug(slug);
+  const isHiddenDefault = isSlugHidden(slug, { isAdmin: false });
+  let isAdmin = isVnSlug || isHiddenDefault ? await isServerAdmin() : false;
 
-  if (!isAdmin && isVietnameseSlug(slug)) {
+  if (!isAdmin && isVnSlug) {
     return <VietnamMovieBlockedScreen slug={slug} />;
   }
 
@@ -80,12 +86,16 @@ export default async function PhimDetailPage({ params }: { params: Promise<{ slu
     movie = data?.movie || null;
     episodes = data?.server || (data as any)?.episodes || [];
   } catch {
-    // Server fetch timed out or rate-limited on Worker — hand off to Client Rescue
     return <MovieDetailClientRescue slug={slug} />;
   }
 
-  if (!isAdmin && isVietnameseMovie(movie)) {
-    return <VietnamMovieBlockedScreen slug={slug} movie={movie} />;
+  if (isVietnameseMovie(movie)) {
+    if (!isVnSlug && !isHiddenDefault) {
+      isAdmin = await isServerAdmin();
+    }
+    if (!isAdmin) {
+      return <VietnamMovieBlockedScreen slug={slug} movie={movie} />;
+    }
   }
 
   if (!movie) {

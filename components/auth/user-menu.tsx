@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useUserAuth } from "@/context/user-auth-context";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import { AnimatedUserIcon } from "@/components/ui/animated-header-icons";
 
 export default function UserMenu() {

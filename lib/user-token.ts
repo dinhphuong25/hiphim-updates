@@ -80,6 +80,7 @@ export interface UserSessionPayload {
   avatar?: string;
   role?: string;
   isVerified?: boolean;
+  sessionVersion?: number;
 }
 
 export interface PendingRegistrationPayload {
@@ -157,7 +158,7 @@ export async function verifyPendingRegistrationToken(
 export async function createUserSessionToken(
   userId: string,
   email: string,
-  profile?: Pick<UserSessionPayload, "name" | "avatar" | "role" | "isVerified">
+  profile?: Pick<UserSessionPayload, "name" | "avatar" | "role" | "isVerified" | "sessionVersion">
 ): Promise<string> {
   const secret = getUserSecret();
   const expiresAt = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;

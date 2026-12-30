@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Oswald } from "next/font/google";
 import "./globals.css";
-import { LoadingProvider } from "@/components/ui/loading-context";
 import { WebsiteStructuredData, OrganizationStructuredData } from "@/components/seo/structured-data";
 import HydrationFix from "@/components/ui/hydration-fix";
 import { getSiteConfig } from "@/lib/site-config";
@@ -15,7 +14,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 
 // Be Vietnam Pro — font hỗ trợ tiếng Việt tốt nhất, sans-serif hiện đại
 const beVietnam = Be_Vietnam_Pro({
-  weight: ["400", "600", "700", "900"],
+  weight: ["400", "600", "700"],
   subsets: ["latin", "vietnamese"],
   variable: "--font-be-vietnam",
   display: "swap",
@@ -213,13 +212,11 @@ export default function RootLayout({
 
         <HydrationFix />
 
-        {/* Main App with User Auth & Instant Loading */}
+        {/* Main App with User Auth & Instant Navigation */}
         <UserAuthProvider>
-          <LoadingProvider>
-            <NavigationTabProvider>
-              <AppShell>{children}</AppShell>
-            </NavigationTabProvider>
-          </LoadingProvider>
+          <NavigationTabProvider>
+            <AppShell>{children}</AppShell>
+          </NavigationTabProvider>
           <DeferredGlobalUI initialAnnouncement={siteConfig.announcement} />
         </UserAuthProvider>
         <Analytics />

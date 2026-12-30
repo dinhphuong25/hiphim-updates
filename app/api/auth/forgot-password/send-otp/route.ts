@@ -3,7 +3,7 @@ import { findUserByEmailPersistent, savePasswordResetOtpPersistent } from "@/lib
 import { sendPasswordResetOtpEmail } from "@/lib/email-service";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { generateSecureOtp, hashOtp } from "@/lib/user-token";
-import { checkCooldown, setCooldown } from "@/lib/auth-rate-limit";
+import { checkCooldown, getClientIp, setCooldown } from "@/lib/auth-rate-limit";
 
 const RESET_COOLDOWN_MS = 60_000;
 
@@ -13,10 +13,7 @@ export async function POST(request: NextRequest) {
     const { email, turnstileToken } = body;
 
     // Enforce Cloudflare Turnstile when TURNSTILE_SECRET_KEY is configured
-    const clientIp =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      undefined;
+    const clientIp = getClientIp(request);
     const cfCheck = await verifyTurnstileToken(turnstileToken, clientIp);
     if (!cfCheck.success) {
       return NextResponse.json(

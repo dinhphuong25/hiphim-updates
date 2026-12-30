@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { useUserAuth } from "@/context/user-auth-context";
+import { useAuthModal } from "@/context/user-auth-context";
+import { TET_EFFECTS_ENABLED } from "@/lib/tet";
 import type { AnnouncementData } from "@/components/announcement-banner";
 
 const AuthModal = dynamic(() => import("@/components/auth/auth-modal"), { ssr: false });
@@ -11,14 +12,6 @@ const VietnamCopyrightModal = dynamic(
   { ssr: false }
 );
 const PipWrapper = dynamic(() => import("@/components/player/pip-wrapper"), { ssr: false });
-const AdFloatingSystem = dynamic(
-  () => import("@/components/ads/ad-floating-system"),
-  { ssr: false }
-);
-const NotificationBanner = dynamic(
-  () => import("@/components/ui/notification-banner"),
-  { ssr: false }
-);
 const SecurityGuard = dynamic(() => import("@/components/ui/security-guard"), { ssr: false });
 const ScrollToTop = dynamic(() => import("@/components/ui/scroll-to-top"), { ssr: false });
 const TetBlossoms = dynamic(() => import("@/components/ui/tet-blossoms"), { ssr: false });
@@ -28,14 +21,6 @@ const AnnouncementBanner = dynamic(
 );
 const SpeculationRules = dynamic(
   () => import("@/components/seo/speculation-rules"),
-  { ssr: false }
-);
-const PWAInstaller = dynamic(
-  () => import("@/components/pwa-init").then((m) => m.PWAInstaller),
-  { ssr: false }
-);
-const PerformanceMonitor = dynamic(
-  () => import("@/components/pwa-init").then((m) => m.PerformanceMonitor),
   { ssr: false }
 );
 const DeferredToaster = dynamic(
@@ -48,11 +33,11 @@ interface DeferredGlobalUIProps {
 }
 
 /**
- * Defers non-critical modals, overlays, and background widgets until after initial paint & hydration,
- * cutting root-layout initial JS evaluation and Total Blocking Time (TBT).
+ * Defers non-critical modals, overlays, and background widgets until after initial paint & hydration.
+ * Disabled features (ads, paused Tet effects, removed SW banner) are never downloaded.
  */
 export default function DeferredGlobalUI({ initialAnnouncement }: DeferredGlobalUIProps) {
-  const { isAuthModalOpen } = useUserAuth();
+  const { isAuthModalOpen } = useAuthModal();
   const [idleReady, setIdleReady] = useState(false);
 
   useEffect(() => {
@@ -86,13 +71,9 @@ export default function DeferredGlobalUI({ initialAnnouncement }: DeferredGlobal
           <SecurityGuard />
           <VietnamCopyrightModal />
           <PipWrapper />
-          <AdFloatingSystem />
-          <PWAInstaller />
-          <PerformanceMonitor />
-          <NotificationBanner />
           <SpeculationRules />
           <ScrollToTop />
-          <TetBlossoms />
+          {TET_EFFECTS_ENABLED && <TetBlossoms />}
           <DeferredToaster
             position="top-right"
             richColors

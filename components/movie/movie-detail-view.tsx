@@ -27,7 +27,7 @@ import {
   ListVideo,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import { useIsFavorite, toggleFavoriteStandalone, useWatchHistory } from "@/hooks/useLocalStorage";
 import { useUserAuth } from "@/context/user-auth-context";
 import { getMovieImageCandidates, STATIC_BLUR_DATA_URL } from "@/lib/image-helper";

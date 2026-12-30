@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { AnimatedHeaderBellIcon } from "@/components/ui/animated-header-icons";
 import { useUserAuth } from "@/context/user-auth-context";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import { fetchAnnouncementShared } from "@/lib/announcement-client";
 
 const NotificationOverlay = dynamic(() => import("./notification-overlay"), {

@@ -1,4 +1,10 @@
-import { getReports, updateReportStatus, deleteReport, MovieReport } from "@/lib/report-store";
+import {
+  getReports,
+  updateReportStatus,
+  resolveAllPendingReportsPersistent,
+  clearAllResolvedReportsPersistent,
+  MovieReport,
+} from "@/lib/report-store";
 import { getSiteConfigAsync } from "@/lib/site-config";
 import { getD1Database } from "@/lib/d1-db";
 
@@ -107,10 +113,17 @@ export async function runAutoRepairPendingReports(): Promise<AutoRepairResult> {
   }
 
   const d1 = await getD1Database();
+  const checkByKey = new Map<string, Promise<{ ok: boolean; source: string; serverCount: number; note?: string }>>();
 
   for (const report of pendingReports) {
     try {
-      const fallbackCheck = await findWorkingFallbackServer(report.movieSlug, report.serverName);
+      const checkKey = `${report.movieSlug}::${report.serverName || ""}`;
+      let checkPromise = checkByKey.get(checkKey);
+      if (!checkPromise) {
+        checkPromise = findWorkingFallbackServer(report.movieSlug, report.serverName);
+        checkByKey.set(checkKey, checkPromise);
+      }
+      const fallbackCheck = await checkPromise;
 
       if (fallbackCheck.ok) {
         // Mark as resolved
@@ -176,51 +189,14 @@ export async function runAutoRepairPendingReports(): Promise<AutoRepairResult> {
  * Force resolve all pending reports immediately in one atomic operation
  */
 export async function resolveAllPendingReports(): Promise<{ success: boolean; count: number }> {
-  const allReports = await getReports(500);
-  const pendingReports = allReports.filter((r) => r.status === "pending");
-
-  const resolvedAt = Date.now();
-  const d1 = await getD1Database();
-
-  if (d1) {
-    try {
-      await d1
-        .prepare("UPDATE hiphim_reports SET status = 'resolved', resolved_at = ? WHERE status = 'pending'")
-        .bind(resolvedAt)
-        .run();
-    } catch (err) {
-      console.warn("[D1] Batch resolve failed, falling back to sequential:", err);
-    }
-  }
-
-  let count = 0;
-  for (const report of pendingReports) {
-    const ok = await updateReportStatus(report.id, "resolved");
-    if (ok) count++;
-  }
-
-  return { success: true, count: count || pendingReports.length };
+  const count = await resolveAllPendingReportsPersistent();
+  return { success: true, count };
 }
 
 /**
  * Delete all resolved reports to clean up the database
  */
 export async function clearAllResolvedReports(): Promise<{ success: boolean; count: number }> {
-  const allReports = await getReports(500);
-  const resolvedReports = allReports.filter((r) => r.status === "resolved");
-
-  const d1 = await getD1Database();
-  if (d1) {
-    try {
-      await d1.prepare("DELETE FROM hiphim_reports WHERE status = 'resolved'").run();
-    } catch {}
-  }
-
-  let count = 0;
-  for (const report of resolvedReports) {
-    const ok = await deleteReport(report.id);
-    if (ok) count++;
-  }
-
-  return { success: true, count: count || resolvedReports.length };
+  const count = await clearAllResolvedReportsPersistent();
+  return { success: true, count };
 }

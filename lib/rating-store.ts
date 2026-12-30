@@ -20,7 +20,10 @@ interface StoredRatingData {
 
 const RATINGS_FILE_PATH = path.join(process.cwd(), "data", "ratings.json");
 
+const IS_READONLY_FS = Boolean(process.env.VERCEL);
+
 function ensureFileExists() {
+  if (IS_READONLY_FS) return;
   const dir = path.dirname(RATINGS_FILE_PATH);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -31,6 +34,7 @@ function ensureFileExists() {
 }
 
 function readRatingsFromFile(): StoredRatingData {
+  if (IS_READONLY_FS) return {};
   try {
     ensureFileExists();
     const data = fs.readFileSync(RATINGS_FILE_PATH, "utf-8");
@@ -42,6 +46,7 @@ function readRatingsFromFile(): StoredRatingData {
 }
 
 function writeRatingsToFile(data: StoredRatingData): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureFileExists();
     fs.writeFileSync(RATINGS_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
@@ -229,28 +234,35 @@ async function submitRatingToPostgres(slug: string, score: number, voter: string
     pgVotesTableEnsured = true;
   }
 
-  const prevRows = await sql`SELECT score FROM hiphim_rating_votes WHERE slug = ${slug} AND voter = ${voter}`;
-  const prev = prevRows[0] as { score: number } | undefined;
-  const scoreDelta = score - (prev ? Number(prev.score) : 0);
-  const votesDelta = prev ? 0 : 1;
   const now = Date.now();
-
-  await sql`
-    INSERT INTO hiphim_rating_votes (slug, voter, score, updated_at)
-    VALUES (${slug}, ${voter}, ${score}, ${now})
-    ON CONFLICT (slug, voter) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
-  `;
+  // Single atomic CTE prevents double-counting total_votes or drifting total_score under concurrent votes
   const rows = await sql`
+    WITH prev AS (
+      SELECT score FROM hiphim_rating_votes WHERE slug = ${slug} AND voter = ${voter}
+    ),
+    upserted_vote AS (
+      INSERT INTO hiphim_rating_votes (slug, voter, score, updated_at)
+      VALUES (${slug}, ${voter}, ${score}, ${now})
+      ON CONFLICT (slug, voter) DO UPDATE
+      SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
+      RETURNING score
+    ),
+    delta AS (
+      SELECT
+        (${score}::double precision - COALESCE((SELECT score FROM prev), 0)::double precision) AS score_delta,
+        CASE WHEN EXISTS (SELECT 1 FROM prev) THEN 0 ELSE 1 END AS votes_delta
+    )
     INSERT INTO hiphim_ratings (slug, total_score, total_votes, updated_at)
-    VALUES (${slug}, ${scoreDelta}, ${votesDelta}, ${now})
+    SELECT ${slug}, delta.score_delta, delta.votes_delta, ${now}
+    FROM delta
     ON CONFLICT (slug) DO UPDATE
-    SET total_score = hiphim_ratings.total_score + ${scoreDelta},
-        total_votes = hiphim_ratings.total_votes + ${votesDelta},
-        updated_at = ${now}
+    SET total_score = hiphim_ratings.total_score + EXCLUDED.total_score,
+        total_votes = hiphim_ratings.total_votes + EXCLUDED.total_votes,
+        updated_at = EXCLUDED.updated_at
     RETURNING total_score, total_votes
   `;
   const row = rows[0] as { total_score: number; total_votes: number } | undefined;
-  return buildSummary(slug, Number(row?.total_score ?? scoreDelta), Number(row?.total_votes ?? votesDelta));
+  return buildSummary(slug, Number(row?.total_score ?? score), Number(row?.total_votes ?? 1));
 }
 
 export async function submitMovieRating(

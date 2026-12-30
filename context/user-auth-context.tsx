@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import { Lock, ShieldAlert, Clock } from "lucide-react";
 import {
   STORAGE_KEYS,
@@ -49,6 +49,15 @@ interface UserAuthContextType {
   checkAuthOrPrompt: (actionName?: string) => boolean;
 }
 
+interface AuthModalContextType {
+  isAuthModalOpen: boolean;
+  authModalMode: "login" | "register" | "otp";
+  pendingEmail: string;
+  openAuthModal: (mode?: "login" | "register" | "otp", email?: string) => void;
+  closeAuthModal: () => void;
+}
+
+const AuthModalContext = createContext<AuthModalContextType | undefined>(undefined);
 const UserAuthContext = createContext<UserAuthContextType | undefined>(undefined);
 
 // --- Permanent Ban Modal Component ---
@@ -664,7 +673,7 @@ export function UserAuthProvider({ children }: { children: React.ReactNode }) {
       // Only poll when tab is visible to avoid unnecessary requests
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
-      if (now - lastCheckTs < 4000) return;
+      if (now - lastCheckTs < 90_000) return;
       lastCheckTs = now;
 
       try {
@@ -802,7 +811,7 @@ export function UserAuthProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", handleVis);
     window.addEventListener("focus", handleFocus);
 
-    heartbeatIntervalRef.current = setInterval(checkCloudAndBanStatus, 180000);
+    heartbeatIntervalRef.current = setInterval(checkCloudAndBanStatus, 300_000);
 
     return () => {
       document.removeEventListener("visibilitychange", handleVis);
@@ -1062,25 +1071,46 @@ export function UserAuthProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return (
-    <UserAuthContext.Provider value={authContextValue}>
-      {children}
-
-      {/* Permanent Ban Modal - renders on top of every page */}
-      {permBanModal.open && (
-        <PermanentBanModal reason={permBanModal.reason} onDismiss={handlePermBanDismiss} />
-      )}
-
-      {/* Temporary Ban Modal - renders on top of every page */}
-      {tempBanModal.open && (
-        <TempBanModal
-          reason={tempBanModal.reason}
-          bannedUntil={tempBanModal.bannedUntil}
-          onDismiss={handleTempBanDismiss}
-        />
-      )}
-    </UserAuthContext.Provider>
+  const authModalContextValue = useMemo(
+    () => ({
+      isAuthModalOpen,
+      authModalMode,
+      pendingEmail,
+      openAuthModal,
+      closeAuthModal,
+    }),
+    [isAuthModalOpen, authModalMode, pendingEmail, openAuthModal, closeAuthModal]
   );
+
+  return (
+    <AuthModalContext.Provider value={authModalContextValue}>
+      <UserAuthContext.Provider value={authContextValue}>
+        {children}
+
+        {/* Permanent Ban Modal - renders on top of every page */}
+        {permBanModal.open && (
+          <PermanentBanModal reason={permBanModal.reason} onDismiss={handlePermBanDismiss} />
+        )}
+
+        {/* Temporary Ban Modal - renders on top of every page */}
+        {tempBanModal.open && (
+          <TempBanModal
+            reason={tempBanModal.reason}
+            bannedUntil={tempBanModal.bannedUntil}
+            onDismiss={handleTempBanDismiss}
+          />
+        )}
+      </UserAuthContext.Provider>
+    </AuthModalContext.Provider>
+  );
+}
+
+export function useAuthModal() {
+  const context = useContext(AuthModalContext);
+  if (!context) {
+    throw new Error("useAuthModal must be used within a UserAuthProvider");
+  }
+  return context;
 }
 
 export function useUserAuth() {

@@ -1,5 +1,6 @@
 import { vercelSql, getVercelSql } from "@/lib/vercel-db";
 import { getD1Database } from "@/lib/d1-db";
+import { runInBackground } from "@/lib/kv-cache";
 
 export interface SiteConfig {
   siteName: string;
@@ -299,9 +300,9 @@ export async function saveSiteConfigAsync(newConfig: Partial<SiteConfig>): Promi
       Promise.resolve()
         .then(() =>
           sql`
-            INSERT INTO hiphim_site_config (key, data)
-            VALUES ('main', ${JSON.stringify(updated)}::jsonb)
-            ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data
+            INSERT INTO hiphim_site_config (key, data, updated_at)
+            VALUES ('main', ${JSON.stringify(updated)}::jsonb, ${Date.now()})
+            ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
           `
         )
         .catch((dbErr: any) => console.warn("[DB] Could not persist site config to PostgreSQL:", dbErr))
@@ -340,6 +341,6 @@ export function saveSiteConfig(newConfig: Partial<SiteConfig>): SiteConfig {
 
   globalThis.__HIPHIM_SITE_CONFIG__ = updated;
   globalThis.__HIPHIM_SITE_CONFIG_TS__ = Date.now();
-  saveSiteConfigAsync(newConfig).catch(() => {});
+  runInBackground(saveSiteConfigAsync(newConfig));
   return updated;
 }

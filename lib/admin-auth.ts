@@ -21,6 +21,18 @@ export { SUPER_ADMIN_EMAIL };
 
 export type AdminLevel = "superadmin" | "admin";
 
+function isUserBannedNow(user: { isLocked?: boolean; bannedUntil?: number }): boolean {
+  if (user.isLocked) return true;
+  if (user.bannedUntil && (user.bannedUntil === -1 || user.bannedUntil > Date.now())) return true;
+  return false;
+}
+
+function isSessionVersionValid(tokenVersion: number | undefined, userVersion: number | undefined): boolean {
+  const current = userVersion || 1;
+  if (current <= 1) return true;
+  return (tokenVersion || 1) === current;
+}
+
 /**
  * Verifies the underlying user/admin login session (without requiring 2FA OTP yet).
  */
@@ -31,8 +43,10 @@ export async function getBaseAdminSession(
   if (userToken) {
     const payload = await verifyUserSessionToken(userToken);
     if (payload?.userId) {
-      const user = await findUserByIdPersistent(payload.userId).catch(() => null);
-      if (user && !user.isLocked) {
+      const user =
+        (payload.email ? await findUserByEmailPersistent(payload.email).catch(() => null) : null) ||
+        (await findUserByIdPersistent(payload.userId).catch(() => null));
+      if (user && !isUserBannedNow(user) && isSessionVersionValid(payload.sessionVersion, user.sessionVersion)) {
         if (isSuperAdmin(user)) return { level: "superadmin", subject: user.email || user.id };
         if (user.role === "admin") return { level: "admin", subject: user.email || user.id };
       }
@@ -43,11 +57,14 @@ export async function getBaseAdminSession(
   const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (adminToken && (await verifySessionToken(adminToken))) {
     const username = adminToken.split(":")[0] || "";
-    if (isSuperAdmin(username) || username.toLowerCase() === SUPER_ADMIN_EMAIL.split("@")[0].toLowerCase()) {
-      return { level: "superadmin", subject: username };
-    }
-    const user = username.includes("@") ? await findUserByEmailPersistent(username).catch(() => null) : null;
-    if (user && !user.isLocked) {
+    const lookupEmail =
+      isSuperAdmin(username) || username.toLowerCase() === SUPER_ADMIN_EMAIL.split("@")[0].toLowerCase()
+        ? SUPER_ADMIN_EMAIL
+        : username.includes("@")
+          ? username
+          : "";
+    const user = lookupEmail ? await findUserByEmailPersistent(lookupEmail).catch(() => null) : null;
+    if (user && !isUserBannedNow(user)) {
       if (isSuperAdmin(user)) return { level: "superadmin", subject: user.email || user.id };
       if (user.role === "admin") return { level: "admin", subject: user.email || user.id };
     }

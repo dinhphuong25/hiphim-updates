@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMovieRating, submitMovieRating } from "@/lib/rating-store";
 import { verifyUserSessionToken } from "@/lib/user-token";
+import { getClientIp } from "@/lib/auth-rate-limit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -50,11 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (identifier === "anon") {
-      const ip =
-        req.headers.get("cf-connecting-ip") ||
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        req.headers.get("x-real-ip") ||
-        "unknown";
+      const ip = getClientIp(req);
       identifier = `ip_${ip}`;
     }
 

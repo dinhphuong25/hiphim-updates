@@ -38,8 +38,11 @@ function AppShellComponent({ children }: AppShellProps) {
               document.cookie.includes("hiphim_admin_session") ||
               document.cookie.includes("hiphim_maintenance_bypass");
             if (!hasBypass) {
+              document.cookie = "hiphim_maintenance_active=true; path=/; max-age=1800; SameSite=Lax";
               window.location.replace("/maintenance");
             }
+          } else if (document.cookie.includes("hiphim_maintenance_active=true")) {
+            document.cookie = "hiphim_maintenance_active=false; path=/; max-age=0; SameSite=Lax";
           }
         }
       } catch {

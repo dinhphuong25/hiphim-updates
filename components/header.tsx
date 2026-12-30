@@ -21,11 +21,27 @@ interface HeaderProps {
   topics?: { slug: string; name: string }[];
 }
 
+function HeaderSearchParamsSync({ onChange }: { onChange: (hasQueryFilter: boolean) => void }) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const active = Boolean(
+      searchParams?.get("category") ||
+        searchParams?.get("typeList") ||
+        searchParams?.get("typelist") ||
+        searchParams?.get("topic") ||
+        searchParams?.get("country") ||
+        searchParams?.get("year")
+    );
+    onChange(active);
+  }, [searchParams, onChange]);
+  return null;
+}
+
 function HeaderComponent({}: HeaderProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
 
+  const [hasQueryFilter, setHasQueryFilter] = useState(false);
   const [showSearchOverlay, setShowSearchOverlay] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
@@ -88,18 +104,14 @@ function HeaderComponent({}: HeaderProps) {
   }, []);
 
   const hasFilters = Boolean(
-    searchParams?.get("category") ||
-    searchParams?.get("typeList") ||
-    searchParams?.get("topic") ||
-    searchParams?.get("country") ||
-    searchParams?.get("year") ||
-    pathname.startsWith("/new-updates") ||
-    pathname.startsWith("/bang-xep-hang")
+    hasQueryFilter ||
+      pathname.startsWith("/new-updates") ||
+      pathname.startsWith("/bang-xep-hang")
   );
 
   const isMovieDetailPage = pathname.startsWith("/phim/");
 
-    const handleBack = () => {
+  const handleBack = () => {
     router.push("/");
   };
 
@@ -109,6 +121,9 @@ function HeaderComponent({}: HeaderProps) {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <HeaderSearchParamsSync onChange={setHasQueryFilter} />
+      </Suspense>
       <header
         className={cn(
           "fixed top-0 z-[90] transition-all duration-300 select-none pointer-events-none lg:pointer-events-auto",
@@ -271,10 +286,6 @@ function HeaderComponent({}: HeaderProps) {
 const MemoizedHeaderComponent = memo(HeaderComponent);
 
 export default function Header(props: HeaderProps) {
-  return (
-    <Suspense fallback={null}>
-      <MemoizedHeaderComponent {...props} />
-    </Suspense>
-  );
+  return <MemoizedHeaderComponent {...props} />;
 }
 

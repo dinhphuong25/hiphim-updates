@@ -55,7 +55,10 @@ function getTodayString(): string {
   return d.toISOString().split("T")[0]; // YYYY-MM-DD
 }
 
+const IS_READONLY_FS = Boolean(process.env.VERCEL);
+
 function ensureStatsFileExists(): void {
+  if (IS_READONLY_FS) return;
   const dir = path.dirname(STATS_FILE_PATH);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -66,6 +69,7 @@ function ensureStatsFileExists(): void {
 }
 
 function readStatsFromFile(): DailyAdStat[] {
+  if (IS_READONLY_FS) return [];
   try {
     ensureStatsFileExists();
     const raw = fs.readFileSync(STATS_FILE_PATH, "utf-8");
@@ -76,6 +80,7 @@ function readStatsFromFile(): DailyAdStat[] {
 }
 
 function writeStatsToFile(stats: DailyAdStat[]): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureStatsFileExists();
     fs.writeFileSync(STATS_FILE_PATH, JSON.stringify(stats, null, 2), "utf-8");
@@ -230,11 +235,11 @@ export async function getAdsAnalyticsSummary(): Promise<AdsAnalyticsSummary> {
     }
   }
 
-  // 2. Try Neon PostgreSQL (Vercel)
+  // 2. Try Neon PostgreSQL (Vercel) — bounded to recent 365 days (max ~1095 rows)
   if (rawStats.length === 0 && (await ensurePgTable())) {
     try {
       const rows = await vercelSql`
-        SELECT date, placement, impressions, clicks FROM hiphim_ads_stats ORDER BY date DESC
+        SELECT date, placement, impressions, clicks FROM hiphim_ads_stats ORDER BY date DESC LIMIT 1095
       `;
       if (rows && rows.length > 0) {
         rawStats = rows.map((r: any) => ({

@@ -141,19 +141,41 @@ export function isVietnameseQuery(query?: string | null): boolean {
   return VN_SEARCH_TERMS.some((term) => clean.includes(term));
 }
 
+let cachedClientAdminValue: boolean | null = null;
+let cachedClientAdminExpires = 0;
+let clientAdminListenerAttached = false;
+
 export function isClientAdmin(): boolean {
   if (typeof window === "undefined") return false;
+
+  if (!clientAdminListenerAttached) {
+    clientAdminListenerAttached = true;
+    window.addEventListener("storage", () => {
+      cachedClientAdminValue = null;
+      cachedClientAdminExpires = 0;
+    });
+  }
+
+  const now = Date.now();
+  if (cachedClientAdminValue !== null && now < cachedClientAdminExpires) {
+    return cachedClientAdminValue;
+  }
+
+  let result = false;
   try {
     const raw = localStorage.getItem("hiphim_cached_user_profile");
     if (raw) {
       const u = JSON.parse(raw);
-      if (u?.role === "admin" || u?.role === "superadmin") return true;
+      if (u?.role === "admin" || u?.role === "superadmin") result = true;
     }
   } catch {}
-  if (typeof document !== "undefined" && document.cookie.includes("hiphim_admin_session")) {
-    return true;
+  if (!result && typeof document !== "undefined" && document.cookie.includes("hiphim_admin_session")) {
+    result = true;
   }
-  return false;
+
+  cachedClientAdminValue = result;
+  cachedClientAdminExpires = now + 5_000;
+  return result;
 }
 
 export function openVietnamCopyrightModal(options?: { movieName?: string }) {

@@ -73,14 +73,17 @@ const FIRST_PARTY_OPTIMIZE_HOSTS = new Set([
   "phim.nguonc.com",
 ]);
 
+const USE_CF_IMAGE_PROXY = process.env.NEXT_PUBLIC_USE_CF_IMAGE_PROXY === "true";
+
 /**
- * Builds a first-party Edge Image Transformer URL (`/_img?...`) on hiphim.one.
- * Uses strict quantized presets (180/360/768/1280) with zero third-party trackers.
+ * Builds a first-party Edge Image Transformer URL (`/_img?...`) when Cloudflare Image Resizing is enabled.
+ * On Vercel, returns `null` so direct origin WebP CDN URLs are used without Serverless proxy overhead.
  */
 export function buildFirstPartyImageUrl(
   url: string,
   type: ImageVariantType = "poster"
 ): string | null {
+  if (!USE_CF_IMAGE_PROXY) return null;
   if (!url || !url.startsWith("https://")) return null;
   try {
     const parsed = new URL(url);

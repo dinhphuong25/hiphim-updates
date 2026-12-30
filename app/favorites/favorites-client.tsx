@@ -6,7 +6,7 @@ import { useUserAuth } from "@/context/user-auth-context";
 import AuthGate from "@/components/auth/auth-gate";
 import { Trash2, Heart } from "lucide-react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/lazy-toast";
 import MovieCardEditorial from "@/components/movie/movie-card-editorial";
 import type { FavoriteItem } from "@/lib/types";
 import { filterHiddenMovies } from "@/lib/hidden-movies";

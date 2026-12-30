@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { isAuthorizedAdminRequest } from "@/lib/admin-auth";
 import { timingSafeEqualStr } from "@/lib/admin-token";
+import { clearMemoryEdgeCache } from "@/lib/kv-cache";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -51,18 +52,24 @@ async function handleAutoUpdate(req: NextRequest) {
   lastCronExecutionTime = startTime;
 
   try {
+    clearMemoryEdgeCache();
+
     // 1. Revalidate Next.js ISR static & dynamic pages
     revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath("/bang-xep-hang");
     revalidatePath("/new-updates");
     revalidatePath("/recently");
     revalidatePath("/favorites");
 
-    // 2. Revalidate cache tags for instant movie catalog updates (Zero Worker subrequests)
+    // 2. Revalidate cache tags for instant movie catalog updates
     try {
-      revalidateTag("new-updates", { expire: 0 });
-      revalidateTag("featured-movies", { expire: 0 });
-      revalidateTag("movies", { expire: 0 });
-      revalidateTag("topic-movies", { expire: 0 });
+      revalidateTag("new-updates", "max");
+      revalidateTag("featured-movies", "max");
+      revalidateTag("movies", "max");
+      revalidateTag("topic-movies", "max");
+      revalidateTag("rankings", "max");
     } catch (tagErr) {
       console.warn("revalidateTag warning:", tagErr);
     }

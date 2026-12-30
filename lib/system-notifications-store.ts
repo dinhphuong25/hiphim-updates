@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { ensureVercelDatabase, vercelSql } from "@/lib/vercel-db";
 import { getD1Database } from "@/lib/d1-db";
-import seedNotifications from "./seed-notifications.json";
 
 export interface SystemNotification {
   id: string;
@@ -43,7 +42,10 @@ const DEFAULT_NOTIFICATIONS: SystemNotification[] = [
   },
 ];
 
+const IS_READONLY_FS = Boolean(process.env.VERCEL);
+
 function ensureFileExists() {
+  if (IS_READONLY_FS) return;
   const dir = path.dirname(NOTIFICATIONS_FILE_PATH);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -54,6 +56,7 @@ function ensureFileExists() {
 }
 
 function readNotificationsFromFile(): SystemNotification[] {
+  if (IS_READONLY_FS) return DEFAULT_NOTIFICATIONS;
   try {
     ensureFileExists();
     const data = fs.readFileSync(NOTIFICATIONS_FILE_PATH, "utf-8");
@@ -66,6 +69,7 @@ function readNotificationsFromFile(): SystemNotification[] {
 }
 
 function writeNotificationsToFile(notifications: SystemNotification[]): void {
+  if (IS_READONLY_FS) return;
   try {
     ensureFileExists();
     fs.writeFileSync(NOTIFICATIONS_FILE_PATH, JSON.stringify(notifications, null, 2), "utf-8");
@@ -198,10 +202,12 @@ export async function createSystemNotification(
 }
 
 export async function deleteSystemNotification(id: string): Promise<boolean> {
+  let deletedInDb = false;
   const d1 = await getD1Database();
   if (d1) {
     try {
-      await d1.prepare("DELETE FROM hiphim_system_notifications WHERE id = ?").bind(id).run();
+      const res = await d1.prepare("DELETE FROM hiphim_system_notifications WHERE id = ?").bind(id).run();
+      if ((res as { meta?: { changes?: number } })?.meta?.changes) deletedInDb = true;
     } catch (err) {
       console.warn("[D1] Failed to delete system notification from D1:", err);
     }
@@ -210,11 +216,14 @@ export async function deleteSystemNotification(id: string): Promise<boolean> {
   const hasDb = await ensureTable();
   if (hasDb && vercelSql) {
     try {
-      await vercelSql`DELETE FROM hiphim_system_notifications WHERE id = ${id}`;
+      const rows = await vercelSql`DELETE FROM hiphim_system_notifications WHERE id = ${id} RETURNING id`;
+      if (Array.isArray(rows) && rows.length > 0) deletedInDb = true;
     } catch (err) {
       console.error("Failed to delete system notification from DB:", err);
     }
   }
+
+  if (IS_READONLY_FS) return deletedInDb;
 
   const list = readNotificationsFromFile();
   const filtered = list.filter((n) => n.id !== id);
@@ -222,5 +231,5 @@ export async function deleteSystemNotification(id: string): Promise<boolean> {
     writeNotificationsToFile(filtered);
     return true;
   }
-  return false;
+  return deletedInDb;
 }

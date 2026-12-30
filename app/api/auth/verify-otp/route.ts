@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       avatar: user.avatar,
       role: user.role || "user",
       isVerified: user.isVerified,
+      sessionVersion: user.sessionVersion || 1,
     });
 
     const response = NextResponse.json({

@@ -21,23 +21,59 @@ const memoryFallback = new Map<string, { value: any; expiresAt: number; staleUnt
 const inFlightRequests = new Map<string, Promise<any>>();
 const MAX_MEM_ENTRIES = 600;
 
+let cfContextUnavailable = Boolean(process.env.VERCEL);
+
 async function getCloudflareExecutionContext(): Promise<{ env?: any; ctx?: { waitUntil?: (p: Promise<any>) => void } } | null> {
+  if (cfContextUnavailable || process.env.VERCEL) return null;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     return await getCloudflareContext({ async: true });
   } catch {
+    cfContextUnavailable = true;
     return null;
   }
 }
 
+function schedulePlatformWaitUntil(promise: Promise<unknown>): boolean {
+  if (typeof window !== "undefined") return false;
+  try {
+    const vercelCtx = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } }>)[
+      Symbol.for("@vercel/request-context")
+    ]?.get?.();
+    if (vercelCtx && typeof vercelCtx.waitUntil === "function") {
+      vercelCtx.waitUntil(promise);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 export function runInBackground(promise: Promise<any>): void {
-  getCloudflareExecutionContext()
-    .then((cf) => {
-      if (cf?.ctx && typeof cf.ctx.waitUntil === "function") {
-        cf.ctx.waitUntil(promise.catch(() => {}));
-      }
-    })
-    .catch(() => {});
+  const safePromise = promise.catch(() => {});
+  if (schedulePlatformWaitUntil(safePromise)) {
+    return;
+  }
+  if (!cfContextUnavailable && !process.env.VERCEL && typeof window === "undefined") {
+    getCloudflareExecutionContext()
+      .then((cf) => {
+        if (cf?.ctx && typeof cf.ctx.waitUntil === "function") {
+          cf.ctx.waitUntil(safePromise);
+        }
+      })
+      .catch(() => {});
+  }
+}
+
+export function clearMemoryEdgeCache(prefix?: string): void {
+  if (!prefix) {
+    memoryFallback.clear();
+    return;
+  }
+  for (const key of memoryFallback.keys()) {
+    if (key.startsWith(prefix)) {
+      memoryFallback.delete(key);
+    }
+  }
 }
 
 function getEdgeCacheStorage(): any | null {

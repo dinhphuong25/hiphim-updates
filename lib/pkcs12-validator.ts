@@ -9,17 +9,25 @@ interface Asn1Node {
   raw: Buffer;
 }
 
+const MAX_P12_ITERATIONS = 100_000;
+
 function parseAsn1(buf: Buffer, offset = 0): Asn1Node | null {
-  if (offset >= buf.length) return null;
+  if (offset < 0 || offset + 2 > buf.length) return null;
   const start = offset;
   const tag = buf[offset++];
   let len = buf[offset++];
   if (len & 0x80) {
     const numBytes = len & 0x7f;
+    if (numBytes === 0 || numBytes > 4 || offset + numBytes > buf.length) {
+      return null;
+    }
     len = 0;
     for (let i = 0; i < numBytes; i++) {
-      len = (len << 8) | buf[offset++];
+      len = (len * 256) + buf[offset++];
     }
+  }
+  if (len < 0 || offset + len > buf.length) {
+    return null;
   }
   const headerLen = offset - start;
   const value = buf.subarray(offset, offset + len);
@@ -179,10 +187,28 @@ export function verifyP12Password(p12Buf: Buffer, password = ""): P12VerifyResul
     let iterations = 1;
     const iterAsn = parseAsn1(macData.value, mOff);
     if (iterAsn && iterAsn.tag === 0x02) {
+      if (iterAsn.value.length === 0 || iterAsn.value.length > 4) {
+        return {
+          isP12: false,
+          requiresPassword: false,
+          isValid: false,
+          reason: "error",
+          error: "Tham số vòng lặp PKCS#12 không hợp lệ",
+        };
+      }
       iterations = 0;
       for (let i = 0; i < iterAsn.value.length; i++) {
-        iterations = (iterations << 8) | iterAsn.value[i];
+        iterations = (iterations * 256) + iterAsn.value[i];
       }
+    }
+    if (!Number.isFinite(iterations) || iterations < 1 || iterations > MAX_P12_ITERATIONS) {
+      return {
+        isP12: false,
+        requiresPassword: false,
+        isValid: false,
+        reason: "error",
+        error: "Số vòng lặp KDF chứng chỉ vượt ngưỡng an toàn",
+      };
     }
 
     // Parse digestInfo -> Algorithm + Expected Digest
