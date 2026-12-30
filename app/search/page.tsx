@@ -188,7 +188,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                   Khám Phá Phim Quốc Tế
                 </Link>
                 <Link
-                  href="/?typeList=phim-chieu-rap"
+                  href="/explore?typeList=phim-chieu-rap"
                   className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-white/85 hover:text-white border border-white/10 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Phim Chiếu Rạp Quốc Tế

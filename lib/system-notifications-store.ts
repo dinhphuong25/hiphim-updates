@@ -17,6 +17,14 @@ const NOTIFICATIONS_FILE_PATH = path.join(process.cwd(), "data", "system-notific
 
 const DEFAULT_NOTIFICATIONS: SystemNotification[] = [
   {
+    id: "sys_update_security_performance_20261230",
+    title: "Bản cập nhật mới vừa phát hành",
+    content: "Bản cập nhật tập trung khắc phục các vấn đề bảo mật, nâng cao hiệu năng và tối ưu hệ thống để mang lại trải nghiệm ổn định, mượt mà hơn.",
+    type: "update",
+    createdAt: 1798588800000,
+    author: "Ban Quản Trị",
+  },
+  {
     id: "sys_update_v2026_release",
     title: "Bản cập nhật mới đã phát hành",
     content: "Bản cập nhật mới đã phát hành với giao diện mới và cải thiện server tốc độ cao, mượt mà hơn. Chúc mọi người xem phim vui vẻ. Thân chào!",

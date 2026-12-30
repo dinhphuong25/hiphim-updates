@@ -60,7 +60,7 @@ const CARDS: ExploreCard[] = [
   {
     id: "phim-chieu-rap",
     label: "Chiếu Rạp",
-    href: "/?typeList=phim-chieu-rap",
+    href: "/explore?typeList=phim-chieu-rap",
     typeList: "phim-chieu-rap",
     solidBg: "#2c0b11",
     bgClass: "bg-[#2c0b11]",
@@ -73,7 +73,7 @@ const CARDS: ExploreCard[] = [
   {
     id: "phim-bo",
     label: "Phim Bộ",
-    href: "/?typeList=phim-bo",
+    href: "/explore?typeList=phim-bo",
     typeList: "phim-bo",
     solidBg: "#0b1c36",
     bgClass: "bg-[#0b1c36]",
@@ -86,7 +86,7 @@ const CARDS: ExploreCard[] = [
   {
     id: "phim-le",
     label: "Phim Lẻ",
-    href: "/?typeList=phim-le",
+    href: "/explore?typeList=phim-le",
     typeList: "phim-le",
     solidBg: "#082619",
     bgClass: "bg-[#082619]",
@@ -99,7 +99,7 @@ const CARDS: ExploreCard[] = [
   {
     id: "hoat-hinh",
     label: "Hoạt Hình",
-    href: "/?typeList=hoat-hinh",
+    href: "/explore?typeList=hoat-hinh",
     typeList: "hoat-hinh",
     solidBg: "#2c1806",
     bgClass: "bg-[#2c1806]",

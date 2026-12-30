@@ -40,6 +40,15 @@ export interface SystemNotificationItem {
 
 const DEFAULT_FALLBACK_NOTIFICATIONS: SystemNotificationItem[] = [
   {
+    id: "sys_update_security_performance_20261230",
+    title: "Bản cập nhật mới vừa phát hành",
+    content:
+      "Bản cập nhật tập trung khắc phục các vấn đề bảo mật, nâng cao hiệu năng và tối ưu hệ thống để mang lại trải nghiệm ổn định, mượt mà hơn.",
+    type: "update",
+    createdAt: 1798588800000,
+    author: "Ban Quản Trị",
+  },
+  {
     id: "sys_update_v2026_release",
     title: "Bản cập nhật mới đã phát hành",
     content:
@@ -98,7 +107,13 @@ async function fetchReportsShared(userId: string, force = false): Promise<any> {
   return sharedReportInflight;
 }
 
-export default function NotificationBell({ className }: { className?: string }) {
+export default function NotificationBell({
+  className,
+  mobileNav = false,
+}: {
+  className?: string;
+  mobileNav?: boolean;
+}) {
   const { user, openAuthModal } = useUserAuth();
   const userId = user?.id || "";
   const userRole = user?.role || "";
@@ -139,22 +154,6 @@ export default function NotificationBell({ className }: { className?: string }) 
       }
     } catch {}
   }, []);
-
-  const markAllSystemAsRead = useCallback(() => {
-    const allIds = [
-      ...systemNotifs.map((n) => n.id),
-      announcementBanner?.text ? `banner_${announcementBanner.text.slice(0, 15)}` : "",
-    ].filter(Boolean);
-
-    setReadSystemIds((prev) => {
-      const next = Array.from(new Set([...prev, ...allIds]));
-      try {
-        localStorage.setItem("hiphim_read_notif_ids_v2", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-    toast.success("Đã đánh dấu tất cả thông báo là đã đọc.");
-  }, [systemNotifs, announcementBanner]);
 
   const fetchSystemNotifications = useCallback(async () => {
     try {
@@ -407,13 +406,23 @@ export default function NotificationBell({ className }: { className?: string }) 
   const handleClose = useCallback(() => setIsOpen(false), []);
 
   return (
-    <div className={cn("relative shrink-0 pointer-events-auto", className)}>
+    <div
+      className={cn(
+        mobileNav ? "h-full w-full pointer-events-auto" : "relative shrink-0 pointer-events-auto",
+        className
+      )}
+    >
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "relative flex items-center justify-center sm:justify-start gap-2 h-9 sm:h-9.5 w-9 sm:w-auto px-0 sm:px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-brand-green/50 text-white transition-all duration-200 group cursor-pointer active:scale-95 shadow-sm select-none",
-          isOpen && "border-brand-green bg-brand-green/15 text-brand-green shadow-[0_0_15px_rgba(32,214,107,0.25)]"
+          mobileNav
+            ? "relative flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full border border-transparent bg-transparent text-white/75 transition-colors group cursor-pointer active:scale-95 select-none hover:bg-white/5"
+            : "relative flex items-center justify-center sm:justify-start gap-2 h-9 sm:h-9.5 w-9 sm:w-auto px-0 sm:px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-brand-green/50 text-white transition-all duration-200 group cursor-pointer active:scale-95 shadow-sm select-none",
+          isOpen &&
+            (mobileNav
+              ? "border-brand-green/40 bg-[var(--nav-active-bg)] text-brand-green"
+              : "border-brand-green bg-brand-green/15 text-brand-green shadow-[0_0_15px_rgba(32,214,107,0.25)]")
         )}
         aria-label="Thông báo hệ thống và báo lỗi tập"
         title="Thông báo"
@@ -450,7 +459,14 @@ export default function NotificationBell({ className }: { className?: string }) 
           )}
         </div>
 
-        <span className="hidden sm:inline-block text-[12.5px] font-bold text-white/90 group-hover:text-white transition-colors tracking-tight pl-0.5">
+        <span
+          className={cn(
+            mobileNav
+              ? "text-[9.5px] font-semibold tracking-tight leading-none text-slate-300/75 group-hover:text-white transition-colors"
+              : "hidden sm:inline-block text-[12.5px] font-bold text-white/90 group-hover:text-white transition-colors tracking-tight pl-0.5",
+            mobileNav && isOpen && "text-brand-green"
+          )}
+        >
           Thông Báo
         </span>
       </button>
@@ -466,12 +482,8 @@ export default function NotificationBell({ className }: { className?: string }) 
           reports={reports}
           pendingReportsCount={pendingReportsCount}
           readSystemIds={readSystemIds}
-          hasUnread={hasUnread}
-          badgeCount={badgeCount}
           isLoading={isLoading}
           updatingId={updatingId}
-          onMarkAllRead={markAllSystemAsRead}
-          onRefresh={() => refreshAll(false)}
           onMarkResolved={handleMarkResolved}
         />
       )}

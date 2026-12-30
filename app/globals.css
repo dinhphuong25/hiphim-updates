@@ -536,11 +536,6 @@ video::-webkit-media-controls-download-button {
   display: none !important;
 }
 
-@keyframes heroSlideProgress {
-  0% { width: 0%; }
-  100% { width: 100%; }
-}
-
 /* ===== Tết season decorations (enabled via html.tet, see lib/tet.ts) ===== */
 .hp-tet-lantern {
   display: none;

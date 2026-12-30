@@ -21,26 +21,25 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import BrandLogo from "@/components/ui/brand-logo";
 
-// Curated high-res verified posters for the 3-column cinematic collage (RoPhim Style)
-const COLLAGE_COL1 = [
-  "https://phimimg.com/uploads/movies/20260827/nguoi-nhen-khoi-dau-moi-poster.webp", // Người Nhện
-  "https://phimimg.com/uploads/movies/20261026/quy-bat-hon-poster.webp", // Quỷ Bắt Hồn
-  "https://phimimg.com/uploads/movies/20260830/yeu-het-long-chang-fanboy-poster.webp", // Fanboy
-  "https://phimimg.com/uploads/movies/20261028/shaun-the-sheep-quai-la-ghe-nha-poster.webp", // Shaun The Sheep
-];
-
-const COLLAGE_COL2 = [
-  "https://phimimg.com/uploads/movies/20260723/nu-hoang-nuoc-mat-poster.webp", // Nữ Hoàng Nước Mắt
-  "https://phimimg.com/uploads/movies/20261030/duoi-day-ho-poster.webp", // Dưới Đáy Hồ
-  "https://phimimg.com/uploads/movies/20261021/van-co-cua-co-ay-poster.webp", // Ván Cờ Của Cô Ấy
-  "https://phimimg.com/uploads/movies/20260919/hope-vung-tu-dia-poster.webp", // Hope
-];
-
-const COLLAGE_COL3 = [
-  "https://phimimg.com/uploads/movies/20260829/doraemon-nobita-va-lau-dai-duoi-day-bien-phien-ban-moi-poster.webp", // Doraemon
-  "https://phimimg.com/uploads/movies/20260827/nguoi-nhen-khoi-dau-moi-poster.webp", // Người Nhện
-  "https://phimimg.com/uploads/movies/20261026/quy-bat-hon-poster.webp", // Quỷ Bắt Hồn
-  "https://phimimg.com/uploads/movies/20260723/nu-hoang-nuoc-mat-poster.webp", // Nữ Hoàng Nước Mắt
+const LOGIN_POSTER_COLUMNS = [
+  [
+    "https://phimimg.com/uploads/movies/20260827/nguoi-nhen-khoi-dau-moi-poster.webp",
+    "https://phimimg.com/uploads/movies/20261026/quy-bat-hon-poster.webp",
+    "https://phimimg.com/uploads/movies/20260830/yeu-het-long-chang-fanboy-poster.webp",
+    "https://phimimg.com/uploads/movies/20261028/shaun-the-sheep-quai-la-ghe-nha-poster.webp",
+  ],
+  [
+    "https://phimimg.com/uploads/movies/20260723/nu-hoang-nuoc-mat-poster.webp",
+    "https://phimimg.com/uploads/movies/20261030/duoi-day-ho-poster.webp",
+    "https://phimimg.com/uploads/movies/20261021/van-co-cua-co-ay-poster.webp",
+    "https://phimimg.com/uploads/movies/20260919/hope-vung-tu-dia-poster.webp",
+  ],
+  [
+    "https://phimimg.com/uploads/movies/20260829/doraemon-nobita-va-lau-dai-duoi-day-bien-phien-ban-moi-poster.webp",
+    "https://phimimg.com/uploads/movies/20260827/nguoi-nhen-khoi-dau-moi-poster.webp",
+    "https://phimimg.com/uploads/movies/20261026/quy-bat-hon-poster.webp",
+    "https://phimimg.com/uploads/movies/20260723/nu-hoang-nuoc-mat-poster.webp",
+  ],
 ];
 
 export default function AuthModal() {
@@ -337,39 +336,28 @@ export default function AuthModal() {
         {/* ======================================================== */}
         <div className="relative hidden md:flex md:col-span-5 flex-col justify-end p-7 sm:p-8 overflow-hidden select-none bg-[#070B09] border-r border-white/[0.08]">
           
-          {/* 3 Staggered Tilted Columns Poster Collage */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="absolute -inset-10 grid grid-cols-3 gap-2.5 -rotate-6 scale-110 opacity-45">
-              {/* Column 1 */}
-              <div className="flex flex-col gap-2.5 -translate-y-8">
-                {COLLAGE_COL1.map((src, i) => (
-                  <div key={i} className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#101714] shadow-xl">
-                    <img src={src} alt="" className="w-full h-full object-cover" loading="eager" />
-                  </div>
-                ))}
-              </div>
-
-              {/* Column 2 (Offset down) */}
-              <div className="flex flex-col gap-2.5 translate-y-3">
-                {COLLAGE_COL2.map((src, i) => (
-                  <div key={i} className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#101714] shadow-xl">
-                    <img src={src} alt="" className="w-full h-full object-cover" loading="eager" />
-                  </div>
-                ))}
-              </div>
-
-              {/* Column 3 (Offset up) */}
-              <div className="flex flex-col gap-2.5 -translate-y-12">
-                {COLLAGE_COL3.map((src, i) => (
-                  <div key={i} className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#101714] shadow-xl">
-                    <img src={src} alt="" className="w-full h-full object-cover" loading="eager" />
-                  </div>
-                ))}
-              </div>
+            <div className="absolute -inset-10 grid grid-cols-3 gap-3 -rotate-6 scale-110 opacity-40">
+              {LOGIN_POSTER_COLUMNS.map((column, columnIndex) => (
+                <div
+                  key={columnIndex}
+                  className={cn(
+                    "flex flex-col gap-3",
+                    columnIndex === 1 ? "translate-y-8" : columnIndex === 2 ? "-translate-y-8" : ""
+                  )}
+                >
+                  {column.map((src, posterIndex) => (
+                    <div
+                      key={`${columnIndex}-${posterIndex}`}
+                      className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/10 bg-[#101714] shadow-2xl"
+                    >
+                      <img src={src} alt="" className="h-full w-full object-cover" loading="eager" />
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
-
-            {/* Cinematic Moody Vignette & Fade Gradients matching RoPhim */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E0C] via-[#0A0E0C]/65 to-[#0A0E0C]/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E0C] via-[#0A0E0C]/45 to-[#0A0E0C]/20" />
             <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#0A0E0C] to-transparent" />
             
             {/* Subtle Brand Green Ambient Glow */}
@@ -449,35 +437,11 @@ export default function AuthModal() {
               {authView === "standard" && (
                 <>
                   {authModalMode === "login" && (
-                    <>
-                      Nếu bạn chưa có tài khoản,{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorMessage("");
-                          openAuthModal("register");
-                        }}
-                        className="text-brand-green hover:underline font-bold cursor-pointer"
-                      >
-                        đăng ký ngay
-                      </button>
-                    </>
+                    "Đăng nhập để tiếp tục"
                   )}
 
                   {authModalMode === "register" && (
-                    <>
-                      Nếu bạn đã có tài khoản,{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorMessage("");
-                          openAuthModal("login");
-                        }}
-                        className="text-brand-green hover:underline font-bold cursor-pointer"
-                      >
-                        đăng nhập ngay
-                      </button>
-                    </>
+                    "Tạo tài khoản để lưu phim yêu thích."
                   )}
 
                   {authModalMode === "otp" && (
@@ -584,6 +548,19 @@ export default function AuthModal() {
                 >
                   Quên mật khẩu?
                 </button>
+                <p className="mt-3 text-xs text-white/50">
+                  Chưa có tài khoản?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMessage("");
+                      openAuthModal("register");
+                    }}
+                    className="text-brand-green hover:underline font-bold cursor-pointer"
+                  >
+                    Đăng ký ngay
+                  </button>
+                </p>
               </div>
             </form>
           )}
@@ -659,6 +636,19 @@ export default function AuthModal() {
                   </>
                 )}
               </button>
+              <p className="pt-1 text-center text-xs text-white/50">
+                Đã có tài khoản?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMessage("");
+                    openAuthModal("login");
+                  }}
+                  className="font-bold text-brand-green transition-colors hover:text-white cursor-pointer"
+                >
+                  Đăng nhập ngay
+                </button>
+              </p>
             </form>
           )}
 

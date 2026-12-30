@@ -212,7 +212,7 @@ function HeaderComponent({}: HeaderProps) {
             </Link>
           </div>
 
-          {/* Mobile Right: Search & Notification */}
+          {/* Mobile Right: Search */}
           <div className="flex items-center gap-2 pointer-events-auto shrink-0">
             <button
               type="button"
@@ -227,7 +227,6 @@ function HeaderComponent({}: HeaderProps) {
                 </span>
               </div>
             </button>
-            <NotificationBell />
           </div>
         </div>
 

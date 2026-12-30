@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { openVietnamCopyrightModal, isClientAdmin } from "@/lib/vietnam-copyright";
 import { instantMovieStore } from "@/lib/instant-movie-store";
 import BrandLogo from "@/components/ui/brand-logo";
+import NotificationBell from "@/components/notifications/notification-bell";
 import { useNavigationTab } from "@/context/navigation-tab-context";
 import { SidebarAnimatedIcon, type SidebarIconType } from "@/components/ui/animated-sidebar-icons";
 
@@ -98,10 +99,10 @@ interface NavMainItem {
 
 const NAV_MAIN: NavMainItem[] = [
   { href: "/", label: "Trang Chủ", iconType: "home" },
-  { href: "/?typeList=phim-chieu-rap", label: "Chiếu Rạp", iconType: "clapperboard", typeList: "phim-chieu-rap" },
-  { href: "/?typeList=phim-bo", label: "Phim Bộ", iconType: "tv", typeList: "phim-bo" },
-  { href: "/?typeList=phim-le", label: "Phim Lẻ", iconType: "film", typeList: "phim-le" },
-  { href: "/?typeList=hoat-hinh", label: "Hoạt Hình", iconType: "cat", typeList: "hoat-hinh" },
+  { href: "/explore?typeList=phim-chieu-rap", label: "Chiếu Rạp", iconType: "clapperboard", typeList: "phim-chieu-rap" },
+  { href: "/explore?typeList=phim-bo", label: "Phim Bộ", iconType: "tv", typeList: "phim-bo" },
+  { href: "/explore?typeList=phim-le", label: "Phim Lẻ", iconType: "film", typeList: "phim-le" },
+  { href: "/explore?typeList=hoat-hinh", label: "Hoạt Hình", iconType: "cat", typeList: "hoat-hinh" },
   { href: "/new-updates", label: "Mới Cập Nhật", iconType: "refresh" },
 ];
 
@@ -415,7 +416,7 @@ function SidebarContent({
 
   const isLinkActive = (href: string, typeList?: string) => {
     if (typeList) {
-      return pathname === "/" && currentTypeList === typeList;
+      return pathname === "/explore" && currentTypeList === typeList;
     }
     if (href === "/") {
       return pathname === "/" && !hasActiveFilters;
@@ -458,7 +459,7 @@ function SidebarContent({
       setActiveModal(null);
       setIsMobileOpen(false);
       setIsExploreOpen(false);
-      router.push(`/?category=${slug}`, { scroll: false });
+      router.push(`/explore?category=${slug}`, { scroll: false });
     },
     [router]
   );
@@ -476,7 +477,7 @@ function SidebarContent({
         openVietnamCopyrightModal();
         return;
       }
-      router.push(`/?country=${slug}`, { scroll: false });
+      router.push(`/explore?country=${slug}`, { scroll: false });
     },
     [router, isSuperAdmin]
   );
@@ -490,7 +491,7 @@ function SidebarContent({
       setActiveModal(null);
       setIsMobileOpen(false);
       setIsExploreOpen(false);
-      router.push(`/?year=${year}`, { scroll: false });
+      router.push(`/explore?year=${year}`, { scroll: false });
     },
     [router]
   );
@@ -609,6 +610,11 @@ function SidebarContent({
               </Link>
             );
           })()}
+
+          {/* Tab 4: Thông Báo */}
+          <div className="flex-1 h-full flex items-center justify-center select-none touch-manipulation active:scale-95 transition-transform">
+            <NotificationBell mobileNav />
+          </div>
 
           {/* Tab 4: Tài Khoản */}
           {(() => {

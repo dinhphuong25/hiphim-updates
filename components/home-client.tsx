@@ -119,7 +119,7 @@ function HomeClientComponent({
           indexNumber="02"
           title="Top 10 Phim Thịnh Hành"
           movies={displayMovies}
-          viewAllLink="/?typeList=phim-bo"
+          viewAllLink="/explore?typeList=phim-bo"
           variant="top10"
           optimizeImages={true}
           isAdmin={isAdmin}
@@ -131,7 +131,7 @@ function HomeClientComponent({
             indexNumber="03"
             title="Phim Bộ Tiêu Điểm"
             movies={displayTopicsMap["phim-bo"]}
-            viewAllLink="/?typeList=phim-bo"
+            viewAllLink="/explore?typeList=phim-bo"
             variant="featured"
             optimizeImages={true}
             isAdmin={isAdmin}
@@ -144,7 +144,7 @@ function HomeClientComponent({
             indexNumber="04"
             title="Phim Lẻ Điện Ảnh"
             movies={displayTopicsMap["phim-le"]}
-            viewAllLink="/?typeList=phim-le"
+            viewAllLink="/explore?typeList=phim-le"
             variant="grid"
             optimizeImages={true}
             isAdmin={isAdmin}
@@ -157,7 +157,7 @@ function HomeClientComponent({
             indexNumber="05"
             title="Hoạt Hình & Anime"
             movies={displayTopicsMap["hoat-hinh"]}
-            viewAllLink="/?typeList=hoat-hinh"
+            viewAllLink="/explore?typeList=hoat-hinh"
             variant="carousel"
             optimizeImages={true}
             isAdmin={isAdmin}

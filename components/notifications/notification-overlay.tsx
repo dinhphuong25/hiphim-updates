@@ -12,7 +12,6 @@ import {
   Loader2,
   AlertTriangle,
   ArrowRight,
-  RefreshCw,
   X,
   User,
   Shield,
@@ -53,12 +52,8 @@ interface NotificationOverlayProps {
   reports: MovieReportItem[];
   pendingReportsCount: number;
   readSystemIds: string[];
-  hasUnread: boolean;
-  badgeCount: number;
   isLoading: boolean;
   updatingId: string | null;
-  onMarkAllRead: () => void;
-  onRefresh: () => void;
   onMarkResolved: (reportId: string, currentStatus: "pending" | "resolved") => void;
 }
 
@@ -72,12 +67,8 @@ export default function NotificationOverlay({
   reports,
   pendingReportsCount,
   readSystemIds,
-  hasUnread,
-  badgeCount,
   isLoading,
   updatingId,
-  onMarkAllRead,
-  onRefresh,
   onMarkResolved,
 }: NotificationOverlayProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -188,40 +179,6 @@ export default function NotificationOverlay({
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/50 mt-2.5 sm:mt-3 px-1">
-              <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-white/5 px-2.5 py-1 rounded-full border border-white/5 text-[11px] font-semibold text-white/80">
-                  <span
-                    className={cn(
-                      "w-2 h-2 rounded-full",
-                      hasUnread ? "bg-brand-green animate-ping" : "bg-white/30"
-                    )}
-                  />
-                  <span>{hasUnread ? `${badgeCount} cập nhật mới` : "Tất cả đã đọc"}</span>
-                </div>
-
-                {hasUnread && !isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={onMarkAllRead}
-                    className="text-[11px] sm:text-xs font-bold text-brand-green hover:underline flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Đánh dấu đã đọc tất cả</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  disabled={isLoading}
-                  className="text-[11px] sm:text-xs text-white/60 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Tải lại thông báo"
-                >
-                  <RefreshCw className={cn("w-3 h-3", isLoading && "animate-spin text-brand-green")} />
-                  <span className="hidden xs:inline">Làm mới</span>
-                </button>
-              </div>
-
               <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/5 self-start sm:self-auto">
                 <button
                   type="button"

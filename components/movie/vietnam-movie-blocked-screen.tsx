@@ -41,7 +41,7 @@ export default function VietnamMovieBlockedScreen({}: VietnamMovieBlockedScreenP
             <span>Về Trang Chủ</span>
           </Link>
           <Link
-            href="/?typeList=phim-chieu-rap"
+            href="/explore?typeList=phim-chieu-rap"
             className="w-full sm:w-auto h-11 px-6 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-white/85 hover:text-white border border-white/10 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Film className="w-4 h-4" />

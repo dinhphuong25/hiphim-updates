@@ -68,13 +68,10 @@ function VietnamCopyrightModalContent() {
     >
       <div
         className={cn(
-          "relative w-full max-w-[480px] rounded-3xl bg-[#0e1411] border border-amber-500/30 p-6 sm:p-8 text-center flex flex-col items-center gap-4 sm:gap-5 shadow-[0_24px_60px_rgba(0,0,0,0.85),0_0_30px_rgba(245,158,11,0.12)] animate-in zoom-in-95 duration-200"
+          "relative w-full max-w-[480px] rounded-3xl bg-[#0e1411] border border-white/10 p-6 sm:p-8 text-center flex flex-col items-center gap-4 sm:gap-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] animate-in zoom-in-95 duration-200"
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Ambient Glow */}
-        <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-32 bg-amber-500/10 blur-3xl pointer-events-none rounded-full" />
-
         {/* Close Button X */}
         <button
           type="button"
@@ -86,7 +83,7 @@ function VietnamCopyrightModalContent() {
         </button>
 
         {/* Shield Icon */}
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mt-1 shadow-[0_0_24px_rgba(245,158,11,0.2)] shrink-0 relative z-10">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-brand-green/10 border border-brand-green/20 flex items-center justify-center text-brand-green mt-1 shrink-0 relative z-10">
           <ShieldAlert className="w-7 h-7 sm:w-8 sm:h-8 stroke-[2.2]" />
         </div>
 
@@ -100,7 +97,7 @@ function VietnamCopyrightModalContent() {
 
         {/* Concise Description */}
         <p className="text-sm sm:text-[15px] text-white/80 leading-relaxed px-1 sm:px-3 relative z-10">
-          Hi Phim không phát sóng phim Việt Nam nhằm tôn trọng bản quyền điện ảnh nước nhà. Quý khán giả vui lòng theo dõi qua các nền tảng có bản quyền hoặc rạp chiếu phim.
+          Hi Phim không phát sóng phim Việt Nam. Vui lòng xem tại rạp hoặc nền tảng có bản quyền.
         </p>
 
         {/* Single Confirm Button */}

@@ -90,20 +90,10 @@ export default function SidebarFilterModal({
                   <div className="flex items-center gap-2.5">
                     <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight truncate">
                       {activeModal === "categories" && "Thể Loại Phim"}
-                      {activeModal === "countries" && "Quốc Gia Điện Ảnh"}
+                      {activeModal === "countries" && "Quốc Gia"}
                       {activeModal === "years" && "Năm Phát Hành"}
                     </h2>
-                    <span className="text-[11px] sm:text-xs font-mono font-extrabold text-brand-green bg-brand-green/12 border border-brand-green/30 px-2.5 py-0.5 rounded-full shrink-0">
-                      {activeModal === "categories" && `${categories.length} THỂ LOẠI`}
-                      {activeModal === "countries" && `${countries.length} QUỐC GIA`}
-                      {activeModal === "years" && `NĂM ${currentYearNum}`}
-                    </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-white/50 mt-0.5 truncate">
-                    {activeModal === "categories" && "Chọn thể loại phim muốn xem"}
-                    {activeModal === "countries" && "Chọn quốc gia sản xuất"}
-                    {activeModal === "years" && "Chọn năm phát hành"}
-                  </p>
                 </div>
               </div>
 
