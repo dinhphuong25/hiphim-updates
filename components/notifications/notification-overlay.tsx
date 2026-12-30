@@ -366,15 +366,11 @@ export default function NotificationOverlay({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                   {filteredSystemNotifs.map((item, index) => {
-                    const isUnread = !readSystemIds.includes(item.id);
                     return (
                       <div
                         key={item.id}
                         className={cn(
-                          "group relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 bg-[#0c1310] border transition-all duration-200 shadow-md",
-                          isUnread
-                            ? "border-brand-green/40 hover:border-brand-green shadow-[0_0_20px_rgba(32,214,107,0.08)] bg-gradient-to-br from-[#0e1713] to-[#0c1310]"
-                            : "border-white/10 hover:border-brand-green/60 hover:bg-[#0f1814]"
+                          "group relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 bg-[#0c1310] border border-white/10 hover:border-white/20 hover:bg-[#0f1814] transition-all duration-200 shadow-md"
                         )}
                       >
                         <div>
@@ -407,9 +403,6 @@ export default function NotificationOverlay({
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              {isUnread && (
-                                <span className="w-2 h-2 rounded-full bg-brand-green animate-ping" title="Chưa đọc" />
-                              )}
                               <span className="text-[11px] font-mono text-white/40 flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-white/30" />
                                 {formatRelativeTime(item.createdAt)}
