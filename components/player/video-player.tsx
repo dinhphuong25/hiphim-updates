@@ -344,6 +344,10 @@ export default function VideoPlayer({
   const slowNetworkTimerRef = useRef<NodeJS.Timeout | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const waitingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const stallTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const explicitPauseRef = useRef<boolean>(false);
+  const waitingForBufferResumeRef = useRef<boolean>(false);
+  const lastMediaRecoverRef = useRef<number>(0);
   const initialSlowWatchdogRef = useRef<NodeJS.Timeout | null>(null);
   const initialFatalWatchdogRef = useRef<NodeJS.Timeout | null>(null);
   const lastBufferedRef = useRef<number>(0);
@@ -549,6 +553,8 @@ export default function VideoPlayer({
         setIsLoading(false);
         autoplayRef.current = true;
         isUserPausedRef.current = false;
+        explicitPauseRef.current = false;
+        waitingForBufferResumeRef.current = false;
         if (hlsRef.current) {
           hlsRef.current.startLoad();
         }
@@ -561,6 +567,8 @@ export default function VideoPlayer({
       } else {
         autoplayRef.current = false;
         isUserPausedRef.current = true;
+        explicitPauseRef.current = true;
+        waitingForBufferResumeRef.current = false;
       try { if (videoRef.current) onProgressRef.current?.(videoRef.current.currentTime, videoRef.current.duration || 0); } catch {}
         videoRef.current.pause();
       }
@@ -1381,6 +1389,10 @@ export default function VideoPlayer({
               try { video.currentTime = firstStart + 0.02; } catch (e) {}
             }
           }
+          if (waitingForBufferResumeRef.current && !isUserPausedRef.current && video.paused && !video.ended) {
+            waitingForBufferResumeRef.current = false;
+            video.play().catch(() => {});
+          }
         };
 
         const handleMetadata = () => {
@@ -1398,6 +1410,20 @@ export default function VideoPlayer({
         const handleNativeError = () => { 
           if (!video.src && !video.currentSrc) return;
           console.warn("Native HLS error on video element:", video.error);
+          if (video.error?.code === 2 && retryCountRef.current < 2) {
+            retryCountRef.current += 1;
+            const resumeAt = video.currentTime;
+            setIsSlowNetwork(true);
+            setTimeout(() => {
+              if (!videoRef.current) return;
+              try {
+                videoRef.current.load();
+                if (resumeAt > 1) videoRef.current.currentTime = resumeAt;
+                if (!isUserPausedRef.current) videoRef.current.play().catch(() => {});
+              } catch {}
+            }, 800 * retryCountRef.current);
+            return;
+          }
           setIsLoading(false);
           if (video.error && (video.error.code === 2 || video.error.code === 4)) {
             setError("Tập phim tạm thời chưa thể phát hoặc máy chủ đang gián đoạn.");
@@ -1563,6 +1589,14 @@ export default function VideoPlayer({
               const firstStart = v.buffered.start(0);
               if (cur < firstStart && firstStart < 5) {
                 v.currentTime = firstStart + 0.02;
+              } else {
+                for (let i = 0; i < v.buffered.length; i++) {
+                  const start = v.buffered.start(i);
+                  if (start > cur && start - cur <= 15) {
+                    v.currentTime = start + 0.02;
+                    break;
+                  }
+                }
               }
             }
             return;
@@ -1599,10 +1633,15 @@ export default function VideoPlayer({
                   onErrorRef.current?.(data);
                 }
                 break;
-              case HLS.ErrorTypes.MEDIA_ERROR:
-                console.warn("HLS Media error, recovering...");
-                hls.recoverMediaError();
+              case HLS.ErrorTypes.MEDIA_ERROR: {
+                const nowMs = Date.now();
+                if (nowMs - lastMediaRecoverRef.current > 5000) {
+                  lastMediaRecoverRef.current = nowMs;
+                  console.warn("HLS Media error, recovering...");
+                  hls.recoverMediaError();
+                }
                 break;
+              }
               default:
                 hls.destroy();
                 setIsLoading(false);
@@ -1749,6 +1788,10 @@ export default function VideoPlayer({
         clearTimeout(waitingTimerRef.current);
         waitingTimerRef.current = null;
       }
+      if (stallTimeoutRef.current) {
+        clearTimeout(stallTimeoutRef.current);
+        stallTimeoutRef.current = null;
+      }
       if (slowNetworkTimerRef.current) {
         clearTimeout(slowNetworkTimerRef.current);
         slowNetworkTimerRef.current = null;
@@ -1757,6 +1800,10 @@ export default function VideoPlayer({
       if (isLoadingRef.current) {
         isLoadingRef.current = false;
         setIsLoading(false);
+      }
+      if (waitingForBufferResumeRef.current && video.paused && !video.ended && !isUserPausedRef.current) {
+        waitingForBufferResumeRef.current = false;
+        video.play().catch(() => {});
       }
     };
 
@@ -1781,12 +1828,16 @@ export default function VideoPlayer({
           if (cur >= start - 0.1 && end - cur >= 0.4) {
             return;
           }
-          // Smart micro-gap auto-skip: If playback hits a timestamp gap across splice/discontinuity up to 8.5s, jump it immediately!
-          if (start > cur && start - cur <= 8.5) {
+          // Smart micro-gap auto-skip: If playback hits a timestamp gap across splice/discontinuity up to 15s, jump it immediately!
+          if (start > cur && start - cur <= 15) {
             video.currentTime = start + 0.02;
             return;
           }
         }
+      }
+
+      if (!isUserPausedRef.current) {
+        waitingForBufferResumeRef.current = true;
       }
 
       if (waitingTimerRef.current) clearTimeout(waitingTimerRef.current);
@@ -1807,8 +1858,9 @@ export default function VideoPlayer({
       }, 4000);
 
       // Safe non-destructive recovery: resume HLS segment loading without corrupting playhead or wiping buffer
-      const stallTimeout = setTimeout(() => {
-        if (video.paused || isUserPausedRef.current) return;
+      if (stallTimeoutRef.current) clearTimeout(stallTimeoutRef.current);
+      stallTimeoutRef.current = setTimeout(() => {
+        if (isUserPausedRef.current) return;
         if (hlsRef.current) {
           hlsRef.current.startLoad();
           if (video.buffered.length > 0) {
@@ -1820,17 +1872,20 @@ export default function VideoPlayer({
             }
             for (let i = 0; i < video.buffered.length; i++) {
               const start = video.buffered.start(i);
-              if (start > cur && start - cur <= 8.5) {
+              if (start > cur && start - cur <= 15) {
                 video.currentTime = start + 0.02;
                 return;
               }
             }
           }
+          if (video.paused && video.readyState >= 2) {
+            video.play().catch(() => {});
+          }
         } else {
           try {
             if (video.buffered.length > 0 && video.currentTime < video.buffered.start(0)) {
               video.currentTime = video.buffered.start(0) + 0.02;
-            } else if (video.readyState >= 2) {
+            } else if (video.readyState >= 2 && video.paused) {
               video.play().catch(() => {});
             }
           } catch (e) {
@@ -1842,7 +1897,7 @@ export default function VideoPlayer({
       // Gentle network notice if stalled > 6.5s (do NOT call recoverMediaError which flushes entire buffer)
       if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
       failoverTimeoutRef.current = setTimeout(() => {
-        if (video.paused) return;
+        if (isUserPausedRef.current) return;
         stallCountRef.current += 1;
         if (hlsRef.current) {
           try {
@@ -1856,7 +1911,10 @@ export default function VideoPlayer({
       }, 6500);
 
       const clearWaiting = () => {
-        clearTimeout(stallTimeout);
+        if (stallTimeoutRef.current) {
+          clearTimeout(stallTimeoutRef.current);
+          stallTimeoutRef.current = null;
+        }
         if (failoverTimeoutRef.current) {
           clearTimeout(failoverTimeoutRef.current);
           failoverTimeoutRef.current = null;
@@ -1905,6 +1963,8 @@ export default function VideoPlayer({
       isPlayingRef.current = true;
       setIsPlaying(true);
       isUserPausedRef.current = false;
+      explicitPauseRef.current = false;
+      waitingForBufferResumeRef.current = false;
       retryCountRef.current = 0;
       setHasRenderedFirstFrame(true);
       clearInitialWatchdogs();
@@ -1932,7 +1992,15 @@ export default function VideoPlayer({
       isPlayingRef.current = false;
       setIsPlaying(false);
       autoplayRef.current = false;
-      isUserPausedRef.current = true;
+      // Only treat pause as intentional if triggered via controls or while buffer is ready;
+      // if the browser paused mid-stall (readyState < 3), allow automatic resume on canplay.
+      if (explicitPauseRef.current || video.readyState >= 3) {
+        isUserPausedRef.current = true;
+        waitingForBufferResumeRef.current = false;
+      } else {
+        waitingForBufferResumeRef.current = true;
+      }
+      explicitPauseRef.current = false;
       try { if (videoRef.current) onProgressRef.current?.(videoRef.current.currentTime, videoRef.current.duration || 0); } catch {}
       hideLoading();
       try {
@@ -2040,6 +2108,10 @@ export default function VideoPlayer({
       if (waitingTimerRef.current) {
         clearTimeout(waitingTimerRef.current);
         waitingTimerRef.current = null;
+      }
+      if (stallTimeoutRef.current) {
+        clearTimeout(stallTimeoutRef.current);
+        stallTimeoutRef.current = null;
       }
       video.removeEventListener('play', onPlayEvent);
       video.removeEventListener('pause', onPauseEvent);
