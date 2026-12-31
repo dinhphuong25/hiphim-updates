@@ -392,7 +392,7 @@ export default function NotificationOverlay({
                               <ExternalLink className="w-3.5 h-3.5" />
                             </Link>
                           ) : (
-                            <span className="text-[10px] text-white/30 font-mono">Hi Phim Official</span>
+                            <span className="text-[10px] text-white/30 font-mono">Hi Phim</span>
                           )}
                         </div>
                       </div>
