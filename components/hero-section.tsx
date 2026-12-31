@@ -244,7 +244,7 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
 
         {/* 2. Main Content Container */}
         <div className="relative z-20 h-full w-full px-3.5 sm:px-6 lg:px-6 xl:px-8 flex flex-col justify-start lg:justify-center pt-20 sm:pt-24 lg:pt-24 pb-2 sm:pb-8 min-h-[438px] sm:min-h-[inherit]">
-          <div className="w-full max-w-xl lg:max-w-2xl space-y-3.5 sm:space-y-4 relative z-30">
+          <div className="w-full max-w-xl lg:max-w-2xl space-y-2.5 sm:space-y-4 relative z-30">
             {/* Top Trending Ribbon Badge */}
             <div className="flex items-center gap-2">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-green/12 border border-brand-green/30 text-brand-green text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(32,214,107,0.2)]">

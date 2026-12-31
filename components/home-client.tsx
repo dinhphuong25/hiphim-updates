@@ -92,7 +92,7 @@ function HomeClientComponent({
   }, [initialTopicsWithMovies, topicsData, isAdmin]);
 
   return (
-    <div className="pb-6 sm:pb-8">
+    <div className="pb-24 sm:pb-8">
       {/* Hero Section (Asymmetric Editorial Layout) */}
       {heroMoviesList.length > 0 && (
         <HeroSection movies={heroMoviesList.slice(0, 7)} />
