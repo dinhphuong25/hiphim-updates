@@ -41,19 +41,6 @@ interface HeroSectionProps {
 const INITIAL_SLIDE_DURATION = 14000;
 const AUTO_SLIDE_DURATION = 7000;
 
-function getAgeRating(movie: HeroMovie): string {
-  const cats = Array.isArray(movie.category)
-    ? movie.category.map((c) => c.name.toLowerCase()).join(" ")
-    : "";
-  if (cats.includes("kinh dị") || cats.includes("18+") || cats.includes("tội phạm"))
-    return "T18";
-  if (cats.includes("hành động") || cats.includes("chiến tranh") || cats.includes("hình sự"))
-    return "T16";
-  if (cats.includes("hoạt hình") || cats.includes("gia đình") || cats.includes("thiếu nhi"))
-    return "P";
-  return "T13";
-}
-
 function getEpisodeDisplay(movie: HeroMovie): string {
   if (movie.episode_current) {
     const cur = movie.episode_current.trim();
@@ -199,7 +186,6 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
 
   const categories = Array.isArray(current.category) ? current.category : [];
   const pinned = isPinnedHero(current.slug);
-  const ageRating = getAgeRating(current);
   const episodeStatus = getEpisodeDisplay(current);
 
   return (
@@ -244,10 +230,10 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
           )}
 
           {/* Desktop Cinematic Vignette & Deep Text Scrim */}
-          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#050807] via-[#050807]/90 via-38% to-transparent w-[70%] lg:w-[58%] pointer-events-none" />
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#050807] via-[#050807]/95 via-45% to-transparent w-[82%] lg:w-[72%] pointer-events-none" />
 
           {/* Mobile Full Scrim */}
-          <div className="md:hidden absolute inset-0 bg-gradient-to-t from-[#050807] via-[#050807]/85 via-60% to-transparent pointer-events-none" />
+          <div className="md:hidden absolute inset-0 bg-gradient-to-t from-[#050807] via-[#050807]/90 via-60% to-transparent pointer-events-none" />
 
           {/* Smooth bottom blend into subsequent page sections */}
           <div className="absolute bottom-0 left-0 right-0 h-20 sm:h-32 bg-gradient-to-t from-[#050807] via-[#050807]/60 to-transparent pointer-events-none" />
@@ -308,14 +294,6 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
                 <span>IMDb {displayRating}</span>
               </div>
 
-              <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-white font-bold tracking-wide">
-                {current.quality || "FHD"}
-              </span>
-
-              <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-white/90 font-semibold">
-                {ageRating}
-              </span>
-
               {current.year && (
                 <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-white/80">
                   {current.year}
@@ -326,12 +304,19 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
                 {episodeStatus}
               </span>
 
-              {current.lang && (
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-white/80">
-                  {current.lang}
-                </span>
-              )}
             </div>
+
+            {/* Storyline / Synopsis */}
+            {cleanContent && (
+              <p
+                className={cn(
+                  "text-xs sm:text-[13px] text-white/75 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-lg transition-[opacity,transform] duration-300 font-normal drop-shadow-md pt-0.5",
+                  isTransitioning ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0"
+                )}
+              >
+                {cleanContent}
+              </p>
+            )}
 
             {/* Category / Genre Pills */}
             {categories.length > 0 && (
@@ -353,22 +338,10 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
               </div>
             )}
 
-            {/* Storyline / Synopsis */}
-            {cleanContent && (
-              <p
-                className={cn(
-                  "text-xs sm:text-[13px] text-white/75 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-lg transition-[opacity,transform] duration-300 font-normal drop-shadow-md pt-0.5",
-                  isTransitioning ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0"
-                )}
-              >
-                {cleanContent}
-              </p>
-            )}
-
             {/* Action Buttons Strip */}
             <div
               className={cn(
-                "flex items-center gap-3 pt-1.5 sm:pt-2 transition-[opacity,transform] duration-300",
+                "flex items-center gap-3 pt-2.5 sm:pt-3 transition-[opacity,transform] duration-300",
                 isTransitioning ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0"
               )}
             >
