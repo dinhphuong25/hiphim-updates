@@ -791,14 +791,12 @@ export default function VideoPlayer({
       const video = videoRef.current;
       if (!video) return;
 
-      // 1. Thoát fullscreen nếu đang bật để tránh xung đột trình duyệt
       if (document.fullscreenElement) {
         try {
           await document.exitFullscreen();
         } catch {}
       }
 
-      // 2. Nếu đang trong chế độ Picture-in-Picture -> Đóng PiP
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
         setIsPiPActive(false);
@@ -806,7 +804,6 @@ export default function VideoPlayer({
         return;
       }
 
-      // 3. Chuẩn HTML5 Picture-in-Picture API (Chrome, Edge, Firefox, Brave...)
       if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
         video.disablePictureInPicture = false;
         await video.requestPictureInPicture();
@@ -815,7 +812,6 @@ export default function VideoPlayer({
         return;
       }
 
-      // 4. Hỗ trợ Safari / WebKit Presentation Mode (macOS / iOS)
       const webkitVideo = video as any;
       if (webkitVideo.webkitSupportsPresentationMode && typeof webkitVideo.webkitSetPresentationMode === "function") {
         if (webkitVideo.webkitPresentationMode === "picture-in-picture") {
@@ -830,7 +826,6 @@ export default function VideoPlayer({
         return;
       }
 
-      // 5. Dự phòng: Trình phát thu nhỏ nổi trong trang (Mini Player)
       if (videoUrl) {
         video.pause();
         pipStore.set({
@@ -847,7 +842,6 @@ export default function VideoPlayer({
       toast.info("Trình duyệt không hỗ trợ chế độ hình trong hình (PiP)");
     } catch (err: any) {
       console.warn("PiP toggle error:", err);
-      // Fallback mini player nếu trình duyệt chặn native PiP
       if (videoUrl && videoRef.current) {
         try {
           videoRef.current.pause();
@@ -2862,7 +2856,7 @@ export default function VideoPlayer({
             </div>
           </div>
 
-          {/* Right Cluster: Next Episode, PiP, Settings, Fullscreen */}
+          {/* Right Cluster: Next Episode, Settings, Fullscreen */}
           <div className="flex items-center gap-1 sm:gap-2">
             {/* Next Episode Button */}
             {hasNextEpisode && (
@@ -2882,9 +2876,9 @@ export default function VideoPlayer({
               </button>
             )}
 
-            {/* Picture-in-Picture Button */}
             <button
               type="button"
+              hidden
               onClick={(e) => {
                 e.stopPropagation();
                 togglePictureInPicture();
@@ -2892,7 +2886,7 @@ export default function VideoPlayer({
               title={isPiPActive ? "Đóng hình trong hình (PiP)" : "Hình trong hình (PiP)"}
               aria-label="Hình trong hình"
               className={cn(
-                "p-2 sm:p-2.5 rounded-full transition-all cursor-pointer active:scale-90 flex items-center justify-center",
+                "hidden p-2 sm:p-2.5 rounded-full transition-all cursor-pointer active:scale-90 items-center justify-center",
                 isPiPActive
                   ? "text-brand-green bg-brand-green/20 shadow-[0_0_15px_rgba(32,214,107,0.4)] ring-1 ring-brand-green/30"
                   : "text-white hover:text-brand-green hover:bg-white/10"
