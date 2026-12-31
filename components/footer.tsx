@@ -121,7 +121,7 @@ function FooterComponent({ customFooterText }: FooterProps = {}) {
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
+            className="w-full max-w-2xl bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -186,7 +186,7 @@ function FooterComponent({ customFooterText }: FooterProps = {}) {
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
+            className="w-full max-w-2xl bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -251,7 +251,7 @@ function FooterComponent({ customFooterText }: FooterProps = {}) {
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
+            className="w-full max-w-2xl bg-[#0F1712] border border-white/15 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[min(86vh,540px)] overflow-hidden animate-in zoom-in-95 duration-200 text-left select-text"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
