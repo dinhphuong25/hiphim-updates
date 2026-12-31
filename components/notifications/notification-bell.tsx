@@ -391,18 +391,6 @@ export default function NotificationBell({
         ? totalSystemCount + userResolvedCount
         : 0;
 
-  const [isBumping, setIsBumping] = useState(false);
-  const prevBadgeCountRef = useRef(badgeCount);
-
-  useEffect(() => {
-    if (prevBadgeCountRef.current !== badgeCount) {
-      prevBadgeCountRef.current = badgeCount;
-      setIsBumping(true);
-      const timer = setTimeout(() => setIsBumping(false), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [badgeCount]);
-
   const handleClose = useCallback(() => setIsOpen(false), []);
 
   return (
@@ -443,20 +431,6 @@ export default function NotificationBell({
             />
           )}
 
-          {badgeCount > 0 && (
-            <span
-              className={cn(
-                "absolute -top-1.5 -right-2 min-w-[17px] h-4 px-1 rounded-full flex items-center justify-center font-mono font-black text-[9.5px] leading-none select-none z-10 transition-all duration-300 pointer-events-none shrink-0",
-                "ring-2 ring-[#0B100E] shadow-sm",
-                isSuperAdmin && pendingReportsCount > 0
-                  ? "bg-gradient-to-tr from-amber-500 via-rose-500 to-red-500 text-white shadow-[0_0_10px_rgba(244,63,94,0.7)] border border-white/40"
-                  : "bg-brand-green text-black shadow-[0_0_8px_rgba(32,214,107,0.8)]",
-                isBumping && "scale-110"
-              )}
-            >
-              {badgeCount > 99 ? "99+" : badgeCount}
-            </span>
-          )}
         </div>
 
         <span
