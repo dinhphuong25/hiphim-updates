@@ -412,19 +412,7 @@ export default function AuthModal() {
 
             <p className="text-xs sm:text-sm text-white/50 mt-1.5">
               {authView === "forgot_email" && (
-                <>
-                  Nhập địa chỉ Gmail để nhận mã xác thực đặt lại mật khẩu.{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMessage("");
-                      setAuthView("standard");
-                    }}
-                    className="text-brand-green hover:underline font-bold cursor-pointer"
-                  >
-                    Quay lại
-                  </button>
-                </>
+                "Nhập địa chỉ Gmail để nhận mã xác thực đặt lại mật khẩu."
               )}
 
               {authView === "forgot_otp" && (
