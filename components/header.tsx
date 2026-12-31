@@ -264,9 +264,9 @@ function HeaderComponent({}: HeaderProps) {
 
           {/* Ô 3: 2 CÁI CÒN LẠI (Notification Bell + User Menu Bento Island) */}
           <div className="pointer-events-auto flex items-center gap-3 sm:gap-3.5 h-[48px] px-3.5 sm:px-4 rounded-2xl bg-[#0B100E]/[0.96] backdrop-blur-sm border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_28px_rgba(0,0,0,0.65)] hover:border-brand-green/40 hover:bg-[#0E1512] hover:shadow-[0_8px_28px_rgba(32,214,107,0.12)] transition-all duration-200">
-            <NotificationBell />
-            <div className="h-5 w-px bg-white/15 shrink-0" />
             <UserMenu />
+            <div className="h-5 w-px bg-white/15 shrink-0" />
+            <NotificationBell />
           </div>
         </div>
       </header>
