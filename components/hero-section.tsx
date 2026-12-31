@@ -191,7 +191,7 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
   return (
     <>
       <section
-        className="relative w-full overflow-hidden select-none bg-cinema-bg touch-pan-y min-h-[438px] sm:min-h-[clamp(560px,68vh,680px)]"
+        className="relative w-full overflow-hidden select-none bg-cinema-bg touch-pan-y min-h-[380px] sm:min-h-[clamp(560px,68vh,680px)]"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
@@ -243,7 +243,7 @@ function HeroSectionComponent({ movies }: HeroSectionProps) {
         </div>
 
         {/* 2. Main Content Container */}
-        <div className="relative z-20 h-full w-full px-3.5 sm:px-6 lg:px-6 xl:px-8 flex flex-col justify-start lg:justify-center pt-20 sm:pt-24 lg:pt-24 pb-2 sm:pb-8 min-h-[438px] sm:min-h-[inherit]">
+        <div className="relative z-20 h-full w-full px-3.5 sm:px-6 lg:px-6 xl:px-8 flex flex-col justify-start lg:justify-center pt-20 sm:pt-24 lg:pt-24 pb-2 sm:pb-8 min-h-[380px] sm:min-h-[inherit]">
           <div className="w-full max-w-xl lg:max-w-2xl space-y-2.5 sm:space-y-4 relative z-30">
             {/* Top Trending Ribbon Badge */}
             <div className="flex items-center gap-2">
